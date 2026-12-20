@@ -176,7 +176,7 @@ function drawSugg() {
   st.recent.slice(0, 6).forEach(x => items.push(Object.assign({}, x, {ic:'🕘'})));
   const rn = new Set(st.recent.map(x => x.name));
   PLACES.filter(p => near(p) && !rn.has(p.name)).forEach(p => items.push(p));
-  drawList(items, ui.saveAs ? (ui.saveAs === 'home' ? 'ابحث عن عنوان البيت' : 'ابحث عن عنوان العمل') : (ui.editing === 'from' ? 'من وين؟' : 'اقتراحات'), true);
+  drawList(items, ui.saveAs ? (ui.saveAs === 'home' ? 'ابحث عن عنوان البيت' : 'ابحث عن عنوان العمل') : (ui.editing === 'from' ? 'من وين؟' : ''), true);
 }
 
 function pick(p) {
@@ -430,10 +430,10 @@ $('filtD').addEventListener('close', () => {
 // ---------- schedule ----------
 function setWhen(d) {
   ui.when = d;
-  $$('.now').forEach(b => b.setAttribute('aria-pressed', !d)); $$('.sched').forEach(b => b.setAttribute('aria-pressed', !!d));
+  $$('.whenT').forEach(b => b.textContent = d ? d.toLocaleString('ar-SA-u-nu-latn', {weekday:'short', hour:'numeric', minute:'2-digit'}) : 'الحين');
   if (ui.route) { drawMap(); drawResults(); }
 }
-$$('.now').forEach(b => b.addEventListener('click', () => setWhen(null)));
+$$('.now').forEach(b => b.addEventListener('click', () => { setWhen(null); $('schedD').close('now'); }));
 $$('.sched').forEach(b => b.addEventListener('click', () => {
   if (!$('at').value) { const d = new Date(Date.now() + 3600e3); d.setMinutes(0, 0, 0); $('at').value = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); }
   $('schedD').showModal();

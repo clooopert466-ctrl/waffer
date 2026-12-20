@@ -42,20 +42,13 @@
   <button type="button" id="toRow" class="prow"><span class="pin to" aria-hidden="true"></span><span id="toT"></span></button>
  </div>
  <button type="button" id="swap" class="ic" aria-label="بدّل من وإلى">⇅</button>
- <div class="when">
-  <button type="button" class="now" aria-pressed="true">اطلب الحين</button>
-  <button type="button" class="sched" aria-pressed="false">جدولة</button>
- </div>
+ <button type="button" class="sched whenB" aria-label="وقت المشوار"><span aria-hidden="true">🕒</span> <span class="whenT">الحين</span> <span aria-hidden="true">▾</span></button>
 </div>
 
 <section id="sheet" class="sheet">
  <div class="grab" aria-hidden="true"></div>
  <div id="home">
   <label class="search"><span aria-hidden="true">⌕</span><input id="q" placeholder="وين تبي تروح؟" aria-label="وين تبي تروح؟" autocomplete="off" enterkeyhint="search"><button type="button" id="cancel" class="cancel">إلغاء</button></label>
-  <div class="when">
-   <button type="button" class="now" aria-pressed="true">اطلب الحين</button>
-   <button type="button" class="sched" aria-pressed="false">جدولة</button>
-  </div>
   <h2 id="listh">اقتراحات</h2>
   <ul id="list" class="list"></ul>
  </div>
@@ -94,7 +87,7 @@
   <p class="sub">بتوقيتك المحلي</p>
   <input id="at" type="datetime-local" aria-label="وقت المشوار">
   <p class="sub">وفِّر يقدّر الزحمة حسب الوقت اللي تختاره.</p>
-  <div class="row"><button value="ok" class="pri">تم</button><button value="cancel" class="ghost">إلغاء</button></div>
+  <div class="row"><button value="ok" class="pri">تم</button><button type="button" class="now ghost">الحين</button></div>
  </form>
 </dialog>
 

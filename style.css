@@ -23,10 +23,9 @@ input{width:100%;font-size:16px;background:var(--card);border:1px solid var(--li
 .pin.from{border:3px solid var(--ink)}
 .pin.to{background:var(--acc)}
 .ic{width:44px;font-size:22px;background:none}
-.rcard .when{grid-column:1/-1}
-.when{display:flex;gap:8px;margin:8px 0}
-.when button{flex:1;min-height:42px;border:2px solid var(--ink);background:var(--bg);font-weight:700;border-radius:10px}
-.when button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.whenB{grid-column:1/-1;justify-self:start;min-height:36px;padding:0 14px;border-radius:99px;font-size:14px;font-weight:700;background:var(--card)}
+#listh:empty{display:none}
+body.s-home{--sheet:min(40vh,360px)}
 
 .sheet{position:fixed;z-index:10;bottom:0;inset-inline:0;max-width:640px;margin-inline:auto;height:var(--sheet,48vh);background:var(--bg);border-radius:22px 22px 0 0;box-shadow:0 -1px 0 var(--line);padding:6px 14px calc(env(safe-area-inset-bottom) + 14px);overflow-y:auto;overscroll-behavior:contain;transition:height .25s}
 .grab{width:56px;height:4px;margin:4px auto 12px;background:repeating-linear-gradient(90deg,var(--road) 0 12px,transparent 12px 20px)}
@@ -134,3 +133,4 @@ body.s-search .cancel{display:block}
 .locB{border-radius:12px}
 .list .ld{margin-inline-start:auto;font-size:12px;color:var(--mut);white-space:nowrap;flex:none}
 .eta{margin:10px 0 0;font-weight:600;line-height:1.7}
+#home .list{margin-top:6px}
