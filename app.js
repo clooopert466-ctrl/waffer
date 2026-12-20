@@ -1,12 +1,14 @@
 // وفِّر: مقارنة أسعار المشاوير التقريبية. كل البيانات تبقى في جهاز المستخدم.
 {
-// Each app has three products (class 0 = standard, 1 = premium, 2 = XL), plus an optional cheaper
-// "saver" product in the standard class (sv: [name, price factor]).
-// Rates fitted to real fares seen in Abha (Dec 2026): a short trip (~11 km) and a long one (~90 km).
-// Fit error about ±5% (Uber, Bolt) and ±13% (Careem). Jeeny has no real data yet.
+// Each app has three products (class 0 = standard, 1 = premium, 2 = XL) with price factors mu,
+// plus optional cheaper products in the standard class (sv: [[name, price factor], ...]).
+// Rates fitted to real fares seen in Abha (Dec 2026), Abha → Al Rashid Mall (10.6 km, 13 min) and
+// Abha → Mahayil (91.2 km, 88 min): UberX 17.95 / 159.94, UberX Saver 14.90 / 138.91, UberXL — / 182.99,
+// Wait & Save 13.90 / 128.92; Careem Go 16.39 / —, Budget 14.05 / 153.17, Max 25.02 / —; Bolt 16.00 / —.
+// Uber now within about ±3% on both trips. Careem's long trip is inferred from Budget. Bolt and Jeeny need more data.
 const BASE = [
-  {id:'uber',   n:'أوبر', c:'#111111', r:{b:0, k:1.595, m:0.15, min:10}, p:['UberX','Uber Comfort','UberXL'], sv:['Uber Wait & Save', 0.75]},
-  {id:'careem', n:'كريم', c:'#2fb35b', r:{b:0, k:1.568, m:0.15, min:10}, p:['كريم Go','كريم Business','كريم Max'], sv:['كريم Go توفير', 0.84]},
+  {id:'uber',   n:'أوبر', c:'#111111', r:{b:-1.2, k:1.622, m:0.15, min:10}, mu:[1, 1.3, 1.15], p:['UberX','Uber Comfort','UberXL'], sv:[['Uber Wait & Save', 0.79], ['UberX Saver', 0.86]]},
+  {id:'careem', n:'كريم', c:'#2fb35b', r:{b:-5.4, k:1.874, m:0.15, min:10}, mu:[1, 1.3, 1.53], p:['كريم Go','كريم Business','كريم Max'], sv:[['كريم Go توفير', 0.86]]},
   {id:'bolt',   n:'بولت', c:'#1a9e63', r:{b:0, k:1.402, m:0.15, min:9},  p:['Bolt','Bolt Comfort','Bolt XL']},
   {id:'jeeny',  n:'جيني', c:'#f5a300', r:{b:0, k:1.5,   m:0.15, min:9},  p:['جيني اقتصادي','جيني مميز','جيني عائلي']}
 ];
@@ -67,7 +69,7 @@ let APPS = [];
 const build = () => { APPS = BASE.concat(st.custom.map((x,i) => ({id:x.id, n:esc(x.n), c:PAL[i % PAL.length], r:x.r, mine:1, p:[esc(x.n) + ' عادي', esc(x.n) + ' مميز', esc(x.n) + ' XL']}))); };
 build();
 const rate = a => Object.assign({}, a.r, st.rates[a.id] || {});
-const mult = c => c ? (st.mult[c] ?? MULT[c]) : 1;
+const mult = (c, a) => c ? (st.mult[c] ?? (a && a.mu ? a.mu[c] : MULT[c])) : 1;
 const cal = id => st.cal[id] || {f:1, n:0, w:null, wn:0};
 
 let ui = {from:null, to:null, editing:'to', sort:'cheap', cls:'all', when:null, me:null, route:null, items:[], mapPick:false, saveAs:null};
@@ -347,13 +349,13 @@ function drawResults() {
     for (const c of (ui.cls === 'all' || ui.cls === 'x') ? [0,1,2] : [+ui.cls]) {
       if (st.seats && c !== 2) continue;
       const r = rate(a);
-      const raw = Math.max(r.min, (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mult(c));
+      const raw = Math.max(r.min, (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mult(c, a));
       const k = cal(a.id), p = raw * k.f;
       if (st.maxP && p > st.maxP) continue;
       list.push({a, c, raw, p, w:k.w, name:a.p[c], eta:etaFor(k, ETA[c])});
-      if (c === 0 && a.sv) {
-        const sp = Math.max(r.min * a.sv[1], raw * a.sv[1]) * k.f;
-        if (!(st.maxP && sp > st.maxP)) list.push({a, c, raw:raw * a.sv[1], p:sp, w:k.w, name:a.sv[0], saver:1, eta:etaFor(k, ETA.saver, 1.8)});
+      if (c === 0 && a.sv) for (const [svName, svF] of a.sv) {
+        const sp = Math.max(r.min * svF, raw * svF) * k.f;
+        if (!(st.maxP && sp > st.maxP)) list.push({a, c, raw:raw * svF, p:sp, w:k.w, name:svName, saver:1, eta:etaFor(k, ETA.saver, 1.8)});
       }
     }
   }
