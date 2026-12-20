@@ -1,11 +1,14 @@
 // وفِّر: مقارنة أسعار المشاوير التقريبية. كل البيانات تبقى في جهاز المستخدم.
 {
-// Each app has three products (class 0 = standard, 1 = premium, 2 = XL). Rates are estimates.
+// Each app has three products (class 0 = standard, 1 = premium, 2 = XL), plus an optional cheaper
+// "saver" product in the standard class (sv: [name, price factor]).
+// Rates fitted to real fares seen in Abha (Dec 2026): a short trip (~11 km) and a long one (~90 km).
+// Fit error about ±5% (Uber, Bolt) and ±13% (Careem). Jeeny has no real data yet.
 const BASE = [
-  {id:'uber',   n:'أوبر', c:'#111111', r:{b:5, k:1.55, m:0.3,  min:10}, p:['UberX','Uber Comfort','UberXL']},
-  {id:'careem', n:'كريم', c:'#2fb35b', r:{b:6, k:1.5,  m:0.35, min:10}, p:['كريم Go','كريم Business','كريم Max']},
-  {id:'bolt',   n:'بولت', c:'#1a9e63', r:{b:4, k:1.4,  m:0.25, min:8},  p:['Bolt','Bolt Comfort','Bolt XL']},
-  {id:'jeeny',  n:'جيني', c:'#f5a300', r:{b:5, k:1.45, m:0.3,  min:9},  p:['جيني اقتصادي','جيني مميز','جيني عائلي']}
+  {id:'uber',   n:'أوبر', c:'#111111', r:{b:0, k:1.595, m:0.15, min:10}, p:['UberX','Uber Comfort','UberXL'], sv:['Uber Wait & Save', 0.75]},
+  {id:'careem', n:'كريم', c:'#2fb35b', r:{b:0, k:1.568, m:0.15, min:10}, p:['كريم Go','كريم Business','كريم Max'], sv:['كريم Go توفير', 0.84]},
+  {id:'bolt',   n:'بولت', c:'#1a9e63', r:{b:0, k:1.402, m:0.15, min:9},  p:['Bolt','Bolt Comfort','Bolt XL']},
+  {id:'jeeny',  n:'جيني', c:'#f5a300', r:{b:0, k:1.5,   m:0.15, min:9},  p:['جيني اقتصادي','جيني مميز','جيني عائلي']}
 ];
 const LINKS = {careem:'https://www.careem.com/', bolt:'https://bolt.eu/', jeeny:'https://www.jeeny.me/'};
 const PAL = ['#7b61ff','#0099cc','#e0559b','#8a6d3b','#2e7d6b','#c2185b'];
@@ -230,24 +233,28 @@ function drawResults() {
       const raw = Math.max(r.min, (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mult(c));
       const k = cal(a.id), p = raw * k.f;
       if (st.maxP && p > st.maxP) continue;
-      list.push({a, c, raw, p, w:k.w});
+      list.push({a, c, raw, p, w:k.w, name:a.p[c]});
+      if (c === 0 && a.sv) {
+        const sp = Math.max(r.min * a.sv[1], raw * a.sv[1]) * k.f;
+        if (!(st.maxP && sp > st.maxP)) list.push({a, c, raw:raw * a.sv[1], p:sp, w:k.w, name:a.sv[0], saver:1});
+      }
     }
   }
   ui.list = list;
   if (ui.sort === 'fast') list.sort((x, y) => (x.w ?? 1e9) - (y.w ?? 1e9) || x.p - y.p);
   else list.sort((x, y) => x.p - y.p);
-  const wait = x => x.w != null ? `تنتظر ${Math.round(x.w)} د تقريباً` : 'وقت الانتظار غير معروف';
+  const wait = x => x.saver ? 'أرخص بس انتظاره أطول' : (x.w != null ? `تنتظر ${Math.round(x.w)} د تقريباً` : 'وقت الانتظار غير معروف');
   if (!list.length) { $('meter').innerHTML = ''; $('res').innerHTML = '<li class="empty">ما فيه خيار يناسب الفلاتر. خفّف الفلاتر عشان تطلع لك خيارات.</li>'; return; }
   // the cheapest (or fastest) option is shown as a taxi-meter readout
   const top = list[0];
   $('meter').innerHTML = `<button type="button" class="meter" data-i="0">
     <span class="mlab">${ui.sort === 'fast' ? 'أسرع خيار' : 'أرخص خيار'}</span>
     <span class="mnum"><bdi dir="ltr">${Math.round(top.p)}</bdi><small>ريال تقريباً</small></span>
-    <span class="mapp"><span class="av" style="background:${top.a.c}">${top.a.n.charAt(0)}</span><span><b>${top.a.p[top.c]}</b><span class="sub">${wait(top)}</span></span><span class="mgo">افتح</span></span>
+    <span class="mapp"><span class="av" style="background:${top.a.c}">${top.a.n.charAt(0)}</span><span><b>${top.name}</b><span class="sub">${wait(top)}</span></span><span class="mgo">افتح</span></span>
   </button>`;
   $('res').innerHTML = list.slice(1).map((x, j) => `<li><button type="button" data-i="${j + 1}">
       <span class="av" style="background:${x.a.c}">${x.a.n.charAt(0)}</span>
-      <span><span class="nm">${x.a.p[x.c]}</span><span class="sub"><span>👤 <bdi dir="ltr">${SEATS[x.c]}</bdi></span><span>${wait(x)}</span></span></span>
+      <span><span class="nm">${x.name}</span><span class="sub"><span>👤 <bdi dir="ltr">${SEATS[x.c]}</bdi></span><span>${wait(x)}</span></span></span>
       <span class="pr"><bdi dir="ltr">${Math.round(x.p)}</bdi><small>ريال</small></span>
     </button></li>`).join('');
 }
@@ -261,7 +268,7 @@ function openRide(x) {
   if (x.a.id === 'uber') href = `https://m.uber.com/ul/?action=setPickup` +
     (a && a.name !== ME ? `&pickup[latitude]=${a.lat}&pickup[longitude]=${a.lon}` : '&pickup=my_location') +
     `&dropoff[latitude]=${b.lat}&dropoff[longitude]=${b.lon}`;
-  $('rideH').innerHTML = `${x.a.p[x.c]}، ${Math.round(x.p)} ريال تقريباً`;
+  $('rideH').innerHTML = `${x.name}، ${Math.round(x.p)} ريال تقريباً`;
   const k = cal(x.a.id);
   $('rideS').textContent = `تقريباً بين ${Math.round(x.p * 0.9)} و ${Math.round(x.p * 1.1)} ريال` + (k.n ? `. مصحّح من ${k.n} مشوار.` : '. ما سجّلت مشاوير لهالتطبيق للحين.');
   $('rideOpen').classList.toggle('hide', !href);
