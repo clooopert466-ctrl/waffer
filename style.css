@@ -132,3 +132,5 @@ body.s-search .cancel{display:block}
 .search{border:2px solid transparent}
 .search:focus-within{outline:0;border-color:var(--ink)}
 .locB{border-radius:12px}
+.list .ld{margin-inline-start:auto;font-size:12px;color:var(--mut);white-space:nowrap;flex:none}
+.eta{margin:10px 0 0;font-weight:600;line-height:1.7}

@@ -10,10 +10,20 @@ const BASE = [
   {id:'bolt',   n:'بولت', c:'#1a9e63', r:{b:0, k:1.402, m:0.15, min:9},  p:['Bolt','Bolt Comfort','Bolt XL']},
   {id:'jeeny',  n:'جيني', c:'#f5a300', r:{b:0, k:1.5,   m:0.15, min:9},  p:['جيني اقتصادي','جيني مميز','جيني عائلي']}
 ];
-const LINKS = {careem:'https://www.careem.com/', bolt:'https://bolt.eu/', jeeny:'https://www.jeeny.me/'};
+// Only Uber documents a link that opens a trip with the destination filled in.
+// For the others there is no official link: we copy the destination and open the app's store page
+// (it shows "Open" when the app is installed).
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const STORE = {
+  careem:{ios:'https://apps.apple.com/sa/app/id592978487', android:'https://play.google.com/store/apps/details?id=com.careem.acma'},
+  bolt:  {ios:'https://apps.apple.com/sa/app/id675033630', android:'https://play.google.com/store/apps/details?id=ee.mtakso.client'},
+  jeeny: {ios:'https://apps.apple.com/sa/app/id1178701124', android:'https://play.google.com/store/search?q=Jeeny&c=apps'}
+};
 const PAL = ['#7b61ff','#0099cc','#e0559b','#8a6d3b','#2e7d6b','#c2185b'];
 const CLS = ['عادي','مميز','XL'], MULT = [1,1.3,1.5], SEATS = ['1-4','1-4','1-6'];
 const SURGE = [1,1.15,1.4], TRAFFIC = ['عادي','زحمة','ذروة'];
+// How long until the car reaches you, in minutes [low, high]. Estimates only, until the user logs real waits.
+const ETA = {0:[3,7], 1:[5,10], 2:[6,12], saver:[6,14]};
 const NOM = 'https://nominatim.openstreetmap.org';
 const OSRM = 'https://router.project-osrm.org/route/v1/driving/';
 const ME = 'موقعي الحالي', ONMAP = 'نقطة على الخريطة';
@@ -95,28 +105,64 @@ function locate(center) {
 
 // ---------- search (Nominatim: one request a second at most, only after typing stops) ----------
 let qTimer = null, lastQ = 0;
+// Typing → Photon (komoot), which is built for search-as-you-type.
+// Pressing search with no Photon results → one Nominatim request (its policy forbids autocomplete,
+// allows at most 1 request a second for the whole app, and asks for caching).
+const PHOTON = 'https://photon.komoot.io/api/';
+const SA_BBOX = '34.5,16.0,55.7,32.2';
+const nomCache = new Map();
+let qSeq = 0;
+function center() { const c = ui.me || {lat:map.getCenter().lat, lon:map.getCenter().lng}; return c; }
+function distTxt(p) { const d = hav(center(), p); return d < 1 ? `${Math.round(d * 1000)} م` : `${d < 10 ? d.toFixed(1) : Math.round(d)} كم`; }
+function localMatches(q) { return PLACES.filter(p => norm(p.name + ' ' + p.sub).includes(norm(q.trim()))); }
+function show(local, remote, title) {
+  const seen = new Set(local.map(p => p.name));
+  const items = local.concat(remote.filter(x => !seen.has(x.name) && (seen.add(x.name), true)));
+  items.forEach(x => x.dist = distTxt(x));
+  drawList(items, items.length ? title : 'ما لقيت شي. جرّب اسم ثاني أو حدد على الخريطة', true);
+}
 function search(q) {
   clearTimeout(qTimer);
   if (q.trim().length < 2) { drawSugg(); return; }
-  const local = PLACES.filter(p => norm(p.name + ' ' + p.sub).includes(norm(q.trim())));
-  if (local.length) drawList(local, 'أماكن مشهورة', true);
+  const local = localMatches(q);
+  if (local.length) show(local, [], 'أماكن مشهورة');
+  const seq = ++qSeq;
   qTimer = setTimeout(async () => {
-    await new Promise(r => setTimeout(r, Math.max(0, 1100 - (Date.now() - lastQ))));
-    lastQ = Date.now();
-    const c = ui.me || map.getCenter(), lat = c.lat, lon = c.lon ?? c.lng;
-    const url = `${NOM}/search?format=jsonv2&limit=10&countrycodes=sa&accept-language=ar&q=${encodeURIComponent(q)}` +
-      `&viewbox=${lon-0.6},${lat+0.6},${lon+0.6},${lat-0.6}`;
+    const c = center();
     try {
-      const d = await (await fetch(url)).json();
-      const seen = new Set(local.map(p => p.name)); drawList(local.concat(d.map(x => ({name:x.name || x.display_name.split(/[،,]/)[0], sub:x.display_name, lat:+x.lat, lon:+x.lon, ic:'📍'})).filter(x => !seen.has(x.name))), 'نتائج البحث', true);
-    } catch (e) { toast('البحث ما اشتغل، تأكد من النت'); }
-  }, 800);
+      const d = await (await fetch(`${PHOTON}?q=${encodeURIComponent(q)}&limit=10&lat=${c.lat}&lon=${c.lon}&bbox=${SA_BBOX}`)).json();
+      if (seq !== qSeq) return;
+      ui.lastPhoton = (d.features || []).map(f => {
+        const p = f.properties || {};
+        const sub = [p.street, p.district || p.locality, p.city || p.county].filter(Boolean).join('، ');
+        return {name:p.name || p.street || sub, sub, lat:f.geometry.coordinates[1], lon:f.geometry.coordinates[0], ic:'📍'};
+      }).filter(x => x.name);
+      ui.lastPhotonQ = q.trim();
+      show(local, ui.lastPhoton, 'نتائج البحث');
+    } catch (e) { if (!local.length) toast('البحث ما اشتغل، تأكد من النت'); }
+  }, 350);
+}
+async function searchNow(q) {
+  q = q.trim(); if (q.length < 2) return;
+  clearTimeout(qTimer);
+  const local = localMatches(q);
+  if (ui.lastPhotonQ === q && ui.lastPhoton && ui.lastPhoton.length) { show(local, ui.lastPhoton, 'نتائج البحث'); return; }
+  if (nomCache.has(q)) { show(local, nomCache.get(q), 'نتائج البحث'); return; }
+  await new Promise(r => setTimeout(r, Math.max(0, 1100 - (Date.now() - lastQ))));
+  lastQ = Date.now();
+  const c = center();
+  try {
+    const d = await (await fetch(`${NOM}/search?format=jsonv2&limit=10&countrycodes=sa&accept-language=ar&q=${encodeURIComponent(q)}&viewbox=${c.lon-0.6},${c.lat+0.6},${c.lon+0.6},${c.lat-0.6}`)).json();
+    const res = d.map(x => ({name:x.name || x.display_name.split(/[،,]/)[0], sub:x.display_name, lat:+x.lat, lon:+x.lon, ic:'📍'}));
+    nomCache.set(q, res);
+    show(local, res, 'نتائج البحث');
+  } catch (e) { toast('البحث ما اشتغل، تأكد من النت'); }
 }
 
 function drawList(items, title, withMap) {
   ui.items = items;
   $('listh').textContent = title;
-  const rows = items.map((x,i) => `<li><button type="button" data-i="${i}"><span class="lic">${x.ic || '🕘'}</span><span class="lt"><b>${esc(x.name)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></button></li>`);
+  const rows = items.map((x,i) => `<li><button type="button" data-i="${i}"><span class="lic">${x.ic || '🕘'}</span><span class="lt"><b>${esc(x.name)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${x.dist ? `<span class="ld">${x.dist}</span>` : ''}</button></li>`);
   if (withMap) rows.push(`<li><button type="button" data-map="1"><span class="lic">🗺</span><span class="lt"><b>حدد على الخريطة</b></span></button></li>`);
   $('list').innerHTML = rows.join('') || '<li class="sub">ما فيه نتائج</li>';
 }
@@ -180,7 +226,7 @@ function trafficAt(dt) {
   if ((h >= 12 && h < 15) || (h >= 19 && h < 23)) return 1;
   return 0;
 }
-const hm = d => d.toLocaleTimeString('ar-SA', {hour:'numeric', minute:'2-digit'});
+const hm = d => d.toLocaleTimeString('ar-SA-u-nu-latn', {hour:'numeric', minute:'2-digit'});
 
 let routeSeq = 0;
 async function route() {
@@ -213,13 +259,18 @@ function drawMap() {
 }
 
 // ---------- results ----------
+function etaFor(k, range, f = 1) {
+  if (k.w != null) { const w = k.w * f; return {lo:Math.max(1, Math.round(w - 1)), hi:Math.round(w + 2), real:true}; }
+  const h = (ui.when || new Date()).getHours(), night = h < 6 ? 2 : 0;
+  return {lo:range[0] + night, hi:range[1] + night, real:false};
+}
 function filterCount() { return st.off.length + (st.maxP ? 1 : 0) + (st.seats ? 1 : 0); }
 function drawResults() {
   const R = ui.route; if (!R) return;
   const t = trafficAt(ui.when || new Date());
   const mins = R.mins * [1, 1.25, 1.6][t];
   const facts = [`<span><b>${R.km.toFixed(1)}</b> كم</span>`, `<span><b>${Math.round(mins)}</b> دقيقة</span>`, `<span>الشارع <b>${TRAFFIC[t]}</b></span>`];
-  if (ui.when) facts.push(`<span>${esc(ui.when.toLocaleString('ar-SA', {weekday:'long', hour:'numeric', minute:'2-digit'}))}</span>`);
+  if (ui.when) facts.push(`<span>${esc(ui.when.toLocaleString('ar-SA-u-nu-latn', {weekday:'long', hour:'numeric', minute:'2-digit'}))}</span>`);
   if (!R.real) facts.push('<span>مسافة تقديرية</span>');
   $('trip').innerHTML = facts.join('');
   const fc = filterCount(); $('fcount').textContent = fc; $('fcount').classList.toggle('hide', !fc);
@@ -233,28 +284,30 @@ function drawResults() {
       const raw = Math.max(r.min, (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mult(c));
       const k = cal(a.id), p = raw * k.f;
       if (st.maxP && p > st.maxP) continue;
-      list.push({a, c, raw, p, w:k.w, name:a.p[c]});
+      list.push({a, c, raw, p, w:k.w, name:a.p[c], eta:etaFor(k, ETA[c])});
       if (c === 0 && a.sv) {
         const sp = Math.max(r.min * a.sv[1], raw * a.sv[1]) * k.f;
-        if (!(st.maxP && sp > st.maxP)) list.push({a, c, raw:raw * a.sv[1], p:sp, w:k.w, name:a.sv[0], saver:1});
+        if (!(st.maxP && sp > st.maxP)) list.push({a, c, raw:raw * a.sv[1], p:sp, w:k.w, name:a.sv[0], saver:1, eta:etaFor(k, ETA.saver, 1.8)});
       }
     }
   }
   ui.list = list;
-  if (ui.sort === 'fast') list.sort((x, y) => (x.w ?? 1e9) - (y.w ?? 1e9) || x.p - y.p);
+  if (ui.sort === 'fast') list.sort((x, y) => (x.eta.lo + x.eta.hi) - (y.eta.lo + y.eta.hi) || x.p - y.p);
   else list.sort((x, y) => x.p - y.p);
-  const wait = x => x.saver ? 'أرخص بس انتظاره أطول' : (x.w != null ? `تنتظر ${Math.round(x.w)} د تقريباً` : 'وقت الانتظار غير معروف');
+  const start0 = ui.when || new Date();
+  const wait = x => `السيارة توصلك خلال <bdi dir="ltr">${x.eta.lo}-${x.eta.hi}</bdi> د${x.eta.real ? '' : ' تقريباً'}`;
+  const arr = x => `توصل الوجهة ${hm(new Date(start0.getTime() + ((x.eta.lo + x.eta.hi) / 2 + mins) * 6e4))}`;
   if (!list.length) { $('meter').innerHTML = ''; $('res').innerHTML = '<li class="empty">ما فيه خيار يناسب الفلاتر. خفّف الفلاتر عشان تطلع لك خيارات.</li>'; return; }
   // the cheapest (or fastest) option is shown as a taxi-meter readout
   const top = list[0];
   $('meter').innerHTML = `<button type="button" class="meter" data-i="0">
     <span class="mlab">${ui.sort === 'fast' ? 'أسرع خيار' : 'أرخص خيار'}</span>
     <span class="mnum"><bdi dir="ltr">${Math.round(top.p)}</bdi><small>ريال تقريباً</small></span>
-    <span class="mapp"><span class="av" style="background:${top.a.c}">${top.a.n.charAt(0)}</span><span><b>${top.name}</b><span class="sub">${wait(top)}</span></span><span class="mgo">افتح</span></span>
+    <span class="mapp"><span class="av" style="background:${top.a.c}">${top.a.n.charAt(0)}</span><span><b>${top.name}</b><span class="sub"><span>${wait(top)}</span><span>${arr(top)}</span></span></span><span class="mgo">افتح</span></span>
   </button>`;
   $('res').innerHTML = list.slice(1).map((x, j) => `<li><button type="button" data-i="${j + 1}">
       <span class="av" style="background:${x.a.c}">${x.a.n.charAt(0)}</span>
-      <span><span class="nm">${x.name}</span><span class="sub"><span>👤 <bdi dir="ltr">${SEATS[x.c]}</bdi></span><span>${wait(x)}</span></span></span>
+      <span><span class="nm">${x.name}</span><span class="sub"><span>${wait(x)}</span><span>${arr(x)}</span><span>👤 <bdi dir="ltr">${SEATS[x.c]}</bdi></span></span></span>
       <span class="pr"><bdi dir="ltr">${Math.round(x.p)}</bdi><small>ريال</small></span>
     </button></li>`).join('');
 }
@@ -264,18 +317,28 @@ let cur = null;
 function openRide(x) {
   cur = x;
   const a = ui.from, b = ui.to;
-  let href = LINKS[x.a.id] || '';
+  const s = STORE[x.a.id];
+  let href = s ? (IOS ? s.ios : s.android) : '';
+  ui.copyDest = !!s;
   if (x.a.id === 'uber') href = `https://m.uber.com/ul/?action=setPickup` +
-    (a && a.name !== ME ? `&pickup[latitude]=${a.lat}&pickup[longitude]=${a.lon}` : '&pickup=my_location') +
-    `&dropoff[latitude]=${b.lat}&dropoff[longitude]=${b.lon}`;
+    (a && a.name !== ME ? `&pickup[latitude]=${a.lat}&pickup[longitude]=${a.lon}&pickup[nickname]=${encodeURIComponent(a.name)}` : '&pickup=my_location') +
+    `&dropoff[latitude]=${b.lat}&dropoff[longitude]=${b.lon}&dropoff[nickname]=${encodeURIComponent(b.name)}&dropoff[formatted_address]=${encodeURIComponent(b.name)}`;
+  $('rideHow').textContent = x.a.id === 'uber' ? 'يفتح أوبر والوجهة جاهزة.' : (s ? `ننسخ لك اسم الوجهة ونفتح صفحة ${x.a.n}. اضغط "فتح" والصق الوجهة.` : '');
   $('rideH').innerHTML = `${x.name}، ${Math.round(x.p)} ريال تقريباً`;
   const k = cal(x.a.id);
   $('rideS').textContent = `تقريباً بين ${Math.round(x.p * 0.9)} و ${Math.round(x.p * 1.1)} ريال` + (k.n ? `. مصحّح من ${k.n} مشوار.` : '. ما سجّلت مشاوير لهالتطبيق للحين.');
   $('rideOpen').classList.toggle('hide', !href);
   if (href) { $('rideOpen').href = href; $('rideOpen').textContent = `افتح ${x.a.n}`; }
+  $('rideEta').innerHTML = `${wait0(x)}<br>${arr0(x)}`;
   $('paid').value = ''; $('wait').value = '';
   $('rideD').showModal();
 }
+function wait0(x) { return `السيارة توصلك خلال <bdi dir="ltr">${x.eta.lo}-${x.eta.hi}</bdi> دقيقة${x.eta.real ? ' (من مشاويرك)' : ' تقريباً'}`; }
+function arr0(x) { const R = ui.route, t = trafficAt(ui.when || new Date()), m = R.mins * [1, 1.25, 1.6][t]; return `توصل الوجهة الساعة ${hm(new Date((ui.when || new Date()).getTime() + ((x.eta.lo + x.eta.hi) / 2 + m) * 6e4))} تقريباً`; }
+$('rideOpen').addEventListener('click', async () => {
+  if (!ui.copyDest || !ui.to) return;
+  try { await navigator.clipboard.writeText(ui.to.name); toast('نسخنا الوجهة: ' + ui.to.name); } catch (e) {}
+});
 $('rideD').addEventListener('close', () => {
   if ($('rideD').returnValue !== 'ok' || !cur) return;
   const id = cur.a.id, k = cal(id), v = +$('paid').value, w = $('wait').value === '' ? null : +$('wait').value;
@@ -319,7 +382,7 @@ function page(name) {
   } else if (name === 'about') {
     h = `<h2>عن وفِّر</h2><p>وفِّر يقارن سعر مشوارك التقريبي بين تطبيقات التوصيل ويرتبها من الأرخص.</p>
       <p>ما يحتاج حساب، وما يربط حساباتك في أي تطبيق، وكل بياناتك محفوظة في جوالك بس. الأسعار تقديرية وتتحسن كل ما سجّلت كم دفعت.</p>
-      <p>${GC_CODE ? 'نحسب عدد مرات فتح التطبيق بس، بدون كوكيز وبدون أي بيانات شخصية (GoatCounter).' : ''}</p><p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط والأماكن من OpenStreetMap.</p>`;
+      <p>${GC_CODE ? 'نحسب عدد مرات فتح التطبيق بس، بدون كوكيز وبدون أي بيانات شخصية (GoatCounter).' : ''}</p><p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط والأماكن من OpenStreetMap، والبحث من Photon (komoot) و Nominatim.</p><p>أوقات وصول السيارة تقديرية لين تسجّل كم انتظرت في مشاويرك.</p>`;
   }
   $('pageB').innerHTML = h;
   $('page').showModal();
@@ -380,7 +443,8 @@ $('schedD').addEventListener('close', () => { if ($('schedD').returnValue === 'o
 // ---------- events ----------
 $('q').addEventListener('focus', () => { if (!document.body.classList.contains('s-search')) { screen('search'); drawSugg(); } });
 $('q').addEventListener('input', () => search($('q').value));
-$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(qTimer); lastQ = 0; search($('q').value); } });
+$('q').addEventListener('input', () => { ui.lastPhoton = null; });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); searchNow($('q').value); } });
 $('list').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.map) { ui.mapPick = true; screen(ui.route ? 'route' : 'home'); toast(ui.editing === 'from' ? 'اضغط على الخريطة: من وين' : 'اضغط على الخريطة: وين تبي تروح'); return; }
@@ -400,7 +464,7 @@ $('menu').addEventListener('click', e => {
 });
 $$('.sorts [data-s]').forEach(b => b.addEventListener('click', () => {
   ui.sort = b.dataset.s; $$('.sorts [data-s]').forEach(x => x.setAttribute('aria-pressed', x === b));
-  if (ui.sort === 'fast' && !APPS.some(a => cal(a.id).w != null)) toast('الأسرع يعتمد على أوقات الانتظار اللي تسجلها بعد كل مشوار');
+  if (ui.sort === 'fast' && !APPS.some(a => cal(a.id).w != null)) toast('أوقات الوصول تقديرية لين تسجّل كم انتظرت بعد مشاويرك');
   drawResults();
 }));
 $$('#cls [data-c]').forEach(b => b.addEventListener('click', () => {

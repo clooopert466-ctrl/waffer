@@ -3,7 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>وفِّر</title>
+<title>وفِّر: قارن أسعار المشاوير</title>
+<meta property="og:title" content="وفِّر: شوف أرخص مشوار قبل لا تطلب">
+<meta property="og:description" content="قارن سعر مشوارك ووقت الوصول بين أوبر وكريم وبولت وجيني. بدون حساب.">
+<meta property="og:image" content="https://clooopert466-ctrl.github.io/waffer/og.png">
+<meta property="og:url" content="https://clooopert466-ctrl.github.io/waffer/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_SA">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="قارن سعر مشوارك بين تطبيقات التوصيل في السعودية، بدون حساب.">
 <meta name="theme-color" content="#262a30">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,6 +20,7 @@
 <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
 <link rel="preconnect" href="https://router.project-osrm.org" crossorigin>
+<link rel="preconnect" href="https://photon.komoot.io" crossorigin>
 <link rel="dns-prefetch" href="https://nominatim.openstreetmap.org">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -107,7 +115,9 @@
  <form method="dialog" id="rideF">
   <h3 id="rideH"></h3>
   <p id="rideS" class="sub"></p>
+  <p id="rideEta" class="eta"></p>
   <a id="rideOpen" class="pri big" target="_blank" rel="noopener">افتح التطبيق</a>
+  <p id="rideHow" class="sub"></p>
   <h4>بعد المشوار</h4>
   <label for="paid">كم دفعت؟ (ريال)</label>
   <input id="paid" type="number" inputmode="decimal" min="1">
