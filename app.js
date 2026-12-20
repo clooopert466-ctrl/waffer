@@ -159,11 +159,23 @@ async function searchNow(q) {
   } catch (e) { toast('البحث ما اشتغل، تأكد من النت'); }
 }
 
+// Monochrome list icons (Obi-style grey circles), keyed by the emoji the data already carries.
+const SVG = p => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor">${p}</svg>`;
+const IC = {
+  home: SVG('<path d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3z"/>'),
+  work: SVG('<path d="M9 4h6a2 2 0 0 1 2 2v1h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3V6a2 2 0 0 1 2-2zm0 3h6V6H9z"/>'),
+  recent: SVG('<path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm1 5h-2v6l5 3 1-1.7-4-2.3z"/>'),
+  me: SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16z"/>'),
+  map: SVG('<path d="M9 3 3 5v16l6-2 6 2 6-2V3l-6 2zm0 2.2 6 2v11.6l-6-2z"/>'),
+  pin: SVG('<path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/>')
+};
+const lic = e => IC[{'🏠':'home','💼':'work','🕘':'recent','◎':'me','🗺':'map'}[e] || (e ? 'pin' : 'recent')];
+
 function drawList(items, title, withMap) {
   ui.items = items;
   $('listh').textContent = title;
-  const rows = items.map((x,i) => `<li><button type="button" data-i="${i}"><span class="lic">${x.ic || '🕘'}</span><span class="lt"><b>${esc(x.name)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${x.dist ? `<span class="ld">${x.dist}</span>` : ''}</button></li>`);
-  if (withMap) rows.push(`<li><button type="button" data-map="1"><span class="lic">🗺</span><span class="lt"><b>حدد على الخريطة</b></span></button></li>`);
+  const rows = items.map((x,i) => `<li><button type="button" data-i="${i}"><span class="lic">${lic(x.ic)}</span><span class="lt"><b>${esc(x.name)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${x.dist ? `<span class="ld">${x.dist}</span>` : ''}</button></li>`);
+  if (withMap) rows.push(`<li><button type="button" data-map="1"><span class="lic">${IC.map}</span><span class="lt"><b>حدد على الخريطة</b></span></button></li>`);
   $('list').innerHTML = rows.join('') || '<li class="sub">ما فيه نتائج</li>';
 }
 
