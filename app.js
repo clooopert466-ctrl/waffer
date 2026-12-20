@@ -15,8 +15,8 @@ const BASE = [
 // (it shows "Open" when the app is installed).
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const STORE = {
-  careem:{ios:'https://apps.apple.com/sa/app/id592978487', android:'https://play.google.com/store/apps/details?id=com.careem.acma'},
-  bolt:  {ios:'https://apps.apple.com/sa/app/id675033630', android:'https://play.google.com/store/apps/details?id=ee.mtakso.client'},
+  careem:{ios:'https://apps.apple.com/sa/app/id592978487', android:'https://play.google.com/store/apps/details?id=com.careem.acma', pkg:'com.careem.acma'},
+  bolt:  {ios:'https://apps.apple.com/sa/app/id675033630', android:'https://play.google.com/store/apps/details?id=ee.mtakso.client', pkg:'ee.mtakso.client'},
   jeeny: {ios:'https://apps.apple.com/sa/app/id1178701124', android:'https://play.google.com/store/search?q=Jeeny&c=apps'}
 };
 const PAL = ['#7b61ff','#0099cc','#e0559b','#8a6d3b','#2e7d6b','#c2185b'];
@@ -305,7 +305,10 @@ function rideHref(x) {
   if (x.a.id === 'uber') return `https://m.uber.com/ul/?action=setPickup` +
     (a && a.name !== ME ? `&pickup[latitude]=${a.lat}&pickup[longitude]=${a.lon}&pickup[nickname]=${encodeURIComponent(a.name)}` : '&pickup=my_location') +
     `&dropoff[latitude]=${b.lat}&dropoff[longitude]=${b.lon}&dropoff[nickname]=${encodeURIComponent(b.name)}&dropoff[formatted_address]=${encodeURIComponent(b.name)}`;
-  return s ? (IOS ? s.ios : s.android) : '';
+  if (!s) return '';
+  if (IOS) return s.ios;
+  // Android: open the installed app by its package name; Chrome falls back to the Play Store page if it is missing.
+  return s.pkg ? `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${s.pkg};S.browser_fallback_url=${encodeURIComponent(s.android)};end` : s.android;
 }
 function updBook() {
   const x = ui.list && ui.list[ui.sel];
