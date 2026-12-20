@@ -17,7 +17,8 @@ const BASE = [
 // (it shows "Open" when the app is installed).
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const STORE = {
-  careem:{ios:'https://apps.apple.com/sa/app/id592978487', android:'https://play.google.com/store/apps/details?id=com.careem.acma', pkg:'com.careem.acma'},
+  // scheme: an iPhone link that opens the installed app (careem:// checked on the owner's iPhone, Dec 2026).
+  careem:{ios:'https://apps.apple.com/sa/app/id592978487', android:'https://play.google.com/store/apps/details?id=com.careem.acma', pkg:'com.careem.acma', scheme:'careem://'},
   bolt:  {ios:'https://apps.apple.com/sa/app/id675033630', android:'https://play.google.com/store/apps/details?id=ee.mtakso.client', pkg:'ee.mtakso.client'},
   jeeny: {ios:'https://apps.apple.com/sa/app/id1178701124', android:'https://play.google.com/store/search?q=Jeeny&c=apps'}
 };
@@ -308,7 +309,7 @@ function rideHref(x) {
     (a && a.name !== ME ? `&pickup[latitude]=${a.lat}&pickup[longitude]=${a.lon}&pickup[nickname]=${encodeURIComponent(a.name)}` : '&pickup=my_location') +
     `&dropoff[latitude]=${b.lat}&dropoff[longitude]=${b.lon}&dropoff[nickname]=${encodeURIComponent(b.name)}&dropoff[formatted_address]=${encodeURIComponent(b.name)}`;
   if (!s) return '';
-  if (IOS) return s.ios;
+  if (IOS) return s.scheme || s.ios;
   // Android: open the installed app by its package name; Chrome falls back to the Play Store page if it is missing.
   return s.pkg ? `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${s.pkg};S.browser_fallback_url=${encodeURIComponent(s.android)};end` : s.android;
 }
@@ -319,6 +320,7 @@ function updBook() {
   const href = rideHref(x);
   $('bookGo').classList.toggle('hide', !href);
   $('bookGo').href = href || '#';
+  $('bookGo').target = /^https?:/.test(href) ? '_blank' : '_self';
   $('bookGo').textContent = `اطلب في ${x.a.n}، ${Math.round(x.p)} ريال`;
 }
 async function copyDest(x) {
@@ -381,22 +383,26 @@ function openRide(x) {
   cur = x;
   const s = STORE[x.a.id], href = rideHref(x);
   ui.copyDest = !!s;
-  $('rideHow').textContent = x.a.id === 'uber' ? 'يفتح أوبر والوجهة جاهزة.' : (s ? `ننسخ لك اسم الوجهة ونفتح صفحة ${x.a.n}. اضغط "فتح" والصق الوجهة.` : '');
+  $('rideHow').textContent = x.a.id === 'uber' ? 'يفتح أوبر والوجهة جاهزة.' : (s ? (IOS && s.scheme || !IOS && s.pkg ? `ننسخ لك اسم الوجهة ونفتح ${x.a.n}. الصقها في خانة الوجهة.` : `ننسخ لك اسم الوجهة ونفتح صفحة ${x.a.n}. اضغط "فتح" والصق الوجهة.`) : '');
   $('rideH').innerHTML = `${x.name}، ${Math.round(x.p)} ريال تقريباً`;
   const k = cal(x.a.id);
   $('rideS').textContent = `تقريباً بين ${Math.round(x.p * 0.9)} و ${Math.round(x.p * 1.1)} ريال` + (k.n ? `. مصحّح من ${k.n} مشوار.` : '. ما سجّلت مشاوير لهالتطبيق للحين.');
   $('rideOpen').classList.toggle('hide', !href);
-  if (href) { $('rideOpen').href = href; $('rideOpen').textContent = `افتح ${x.a.n}`; }
+  if (href) { $('rideOpen').target = /^https?:/.test(href) ? '_blank' : '_self'; $('rideOpen').href = href; $('rideOpen').textContent = `افتح ${x.a.n}`; }
   $('rideEta').innerHTML = `${wait0(x)}<br>${arr0(x)}`;
   $('paid').value = ''; $('wait').value = '';
   $('rideD').showModal();
 }
 function wait0(x) { return `السيارة توصلك خلال <bdi dir="ltr">${x.eta.lo}-${x.eta.hi}</bdi> دقيقة${x.eta.real ? ' (من مشاويرك)' : ' تقريباً'}`; }
 function arr0(x) { const R = ui.route, t = trafficAt(ui.when || new Date()), m = R.mins * [1, 1.25, 1.6][t]; return `توصل الوجهة الساعة ${hm(new Date((ui.when || new Date()).getTime() + ((x.eta.lo + x.eta.hi) / 2 + m) * 6e4))} تقريباً`; }
-$('rideOpen').addEventListener('click', async () => {
-  if (!ui.copyDest || !ui.to) return;
-  try { await navigator.clipboard.writeText(ui.to.name); toast('نسخنا الوجهة: ' + ui.to.name); } catch (e) {}
-});
+// If an app link (careem://) does not open the app because it is not installed, go to the store page instead.
+function storeFallback(x) {
+  const s = x && STORE[x.a.id]; if (!s || !IOS || !s.scheme) return;
+  const t = setTimeout(() => { if (!document.hidden) location.href = s.ios; }, 1600);
+  const stop = () => { if (document.hidden) clearTimeout(t); };
+  document.addEventListener('visibilitychange', stop, {once:true});
+}
+$('rideOpen').addEventListener('click', () => { copyDest(cur); storeFallback(cur); });
 $('rideD').addEventListener('close', () => {
   if ($('rideD').returnValue !== 'ok' || !cur) return;
   const id = cur.a.id, k = cal(id), v = +$('paid').value, w = $('wait').value === '' ? null : +$('wait').value;
@@ -535,7 +541,7 @@ $('res').addEventListener('click', e => {
   $$('#res button[data-i]').forEach(x => x.setAttribute('aria-pressed', x === b));
   updBook(); chips();
 });
-$('bookGo').addEventListener('click', () => copyDest(ui.list[ui.sel]));
+$('bookGo').addEventListener('click', () => { copyDest(ui.list[ui.sel]); storeFallback(ui.list[ui.sel]); });
 $('bookInfo').addEventListener('click', () => { if (ui.list[ui.sel]) openRide(ui.list[ui.sel]); });
 $('cancel').addEventListener('click', e => { e.preventDefault(); $('q').value = ''; $('q').blur(); ui.saveAs = null; ui.mapPick = false; screen(ui.route ? 'route' : 'home'); drawSugg(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('s-search')) { $('q').blur(); ui.saveAs = null; screen(ui.route ? 'route' : 'home'); } });
