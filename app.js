@@ -42,6 +42,8 @@ function screen(s) { document.body.className = 's-' + s; setTimeout(() => map.in
 const start = st.lastView || [24.7136, 46.6753, 12];
 const map = L.map('map', {zoomControl:false, attributionControl:true, fadeAnimation:false}).setView([start[0], start[1]], start[2]);
 const TILE_OPTS = {maxZoom:19, keepBuffer:4, updateWhenZooming:false, crossOrigin:true};
+// casing under the route so it reads like a road
+const CASING = {color:'#ffffff', weight:10, opacity:.9};
 // OpenStreetMap's own tile servers (no key needed). CARTO now requires an API key.
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', Object.assign({
   attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}, TILE_OPTS)).addTo(map);
@@ -128,8 +130,8 @@ function openSearch(which) {
 function goHome() {
   ui.to = null; ui.route = null; ui.editing = 'to'; ui.saveAs = null;
   if (ui.me) ui.from = ui.me;
-  for (const m of [mFrom, mTo, line]) if (m) map.removeLayer(m);
-  mFrom = mTo = line = null;
+  for (const m of [mFrom, mTo, line, ui.casing]) if (m) map.removeLayer(m);
+  mFrom = mTo = line = ui.casing = null;
   $('q').value = ''; $('q').placeholder = 'وين تبي تروح؟';
   screen('home'); drawSugg();
 }
@@ -171,7 +173,9 @@ function drawMap() {
   const arrive = new Date((ui.when || new Date()).getTime() + mins * 6e4);
   mFrom = a.name === ME ? null : L.marker([a.lat, a.lon], {icon:icon('mk')}).addTo(map);
   mTo = L.marker([b.lat, b.lon], {icon:icon('mk to', hm(arrive))}).addTo(map);
-  line = R.geo ? L.geoJSON(R.geo, {style:{color:'#d93425', weight:5}}).addTo(map)
+  if (ui.casing) map.removeLayer(ui.casing);
+  ui.casing = R.geo ? L.geoJSON(R.geo, {style:CASING}).addTo(map) : null;
+  line = R.geo ? L.geoJSON(R.geo, {style:{color:'#d93425', weight:6, lineCap:'round'}}).addTo(map)
                : L.polyline([[a.lat, a.lon], [b.lat, b.lon]], {color:'#d93425', weight:4, dashArray:'6 8'}).addTo(map);
   setTimeout(() => map.fitBounds(line.getBounds(), {paddingTopLeft:[40, 190], paddingBottomRight:[40, window.innerHeight * 0.54]}), 280);
 }
@@ -182,9 +186,10 @@ function drawResults() {
   const R = ui.route; if (!R) return;
   const t = trafficAt(ui.when || new Date());
   const mins = R.mins * [1, 1.25, 1.6][t];
-  $('trip').innerHTML = `<b>${R.km.toFixed(1)}</b> كم · <b>${Math.round(mins)}</b> دقيقة · الزحمة <b>${TRAFFIC[t]}</b>` +
-    (ui.when ? ` · ${esc(ui.when.toLocaleString('ar-SA', {weekday:'long', hour:'numeric', minute:'2-digit'}))}` : '') +
-    (R.real ? '' : ' · مسافة تقديرية');
+  const facts = [`<span><b>${R.km.toFixed(1)}</b> كم</span>`, `<span><b>${Math.round(mins)}</b> دقيقة</span>`, `<span>زحمة <b>${TRAFFIC[t]}</b></span>`];
+  if (ui.when) facts.push(`<span>${esc(ui.when.toLocaleString('ar-SA', {weekday:'long', hour:'numeric', minute:'2-digit'}))}</span>`);
+  if (!R.real) facts.push('<span>مسافة تقديرية</span>');
+  $('trip').innerHTML = facts.join('');
   const fc = filterCount(); $('fcount').textContent = fc; $('fcount').classList.toggle('hide', !fc);
   let list = [];
   for (const a of APPS) {
@@ -202,15 +207,20 @@ function drawResults() {
   ui.list = list;
   if (ui.sort === 'fast') list.sort((x, y) => (x.w ?? 1e9) - (y.w ?? 1e9) || x.p - y.p);
   else list.sort((x, y) => x.p - y.p);
-  $('res').innerHTML = list.length ? list.map((x, i) => {
-    const wait = x.w != null ? `انتظار ${Math.round(x.w)} د` : 'انتظار غير معروف';
-    return `<li class="${i ? '' : 'best'}"><button type="button" data-i="${i}">
+  const wait = x => x.w != null ? `تنتظر ${Math.round(x.w)} د تقريباً` : 'وقت الانتظار غير معروف';
+  if (!list.length) { $('meter').innerHTML = ''; $('res').innerHTML = '<li class="empty">ما فيه خيار يناسب الفلاتر. خفّف الفلاتر عشان تطلع لك خيارات.</li>'; return; }
+  // the cheapest (or fastest) option is shown as a taxi-meter readout
+  const top = list[0];
+  $('meter').innerHTML = `<button type="button" class="meter" data-i="0">
+    <span class="mlab">${ui.sort === 'fast' ? 'أسرع خيار' : 'أرخص خيار'}</span>
+    <span class="mnum"><bdi dir="ltr">${Math.round(top.p)}</bdi><small>ريال تقريباً</small></span>
+    <span class="mapp"><span class="av" style="background:${top.a.c}">${top.a.n.charAt(0)}</span><span><b>${top.a.p[top.c]}</b><span class="sub">${wait(top)}</span></span><span class="mgo">افتح</span></span>
+  </button>`;
+  $('res').innerHTML = list.slice(1).map((x, j) => `<li><button type="button" data-i="${j + 1}">
       <span class="av" style="background:${x.a.c}">${x.a.n.charAt(0)}</span>
-      <span><span class="nm">${x.a.p[x.c]}${i ? '' : `<span class="tag">${ui.sort === 'fast' ? 'الأسرع' : 'الأرخص'}</span>`}</span>
-      <span class="sub">👤 <bdi dir="ltr">${SEATS[x.c]}</bdi> · ${wait}</span></span>
-      <span class="pr"><bdi dir="ltr">~${Math.round(x.p)}</bdi> <small>ر.س</small></span>
-    </button></li>`;
-  }).join('') : '<li class="sub">ما فيه خيارات بهالفلاتر</li>';
+      <span><span class="nm">${x.a.p[x.c]}</span><span class="sub"><span>👤 <bdi dir="ltr">${SEATS[x.c]}</bdi></span><span>${wait(x)}</span></span></span>
+      <span class="pr"><bdi dir="ltr">${Math.round(x.p)}</bdi><small>ريال</small></span>
+    </button></li>`).join('');
 }
 
 // ---------- ride detail ----------
@@ -222,9 +232,9 @@ function openRide(x) {
   if (x.a.id === 'uber') href = `https://m.uber.com/ul/?action=setPickup` +
     (a && a.name !== ME ? `&pickup[latitude]=${a.lat}&pickup[longitude]=${a.lon}` : '&pickup=my_location') +
     `&dropoff[latitude]=${b.lat}&dropoff[longitude]=${b.lon}`;
-  $('rideH').innerHTML = `${x.a.p[x.c]} · ~${Math.round(x.p)} ر.س`;
+  $('rideH').innerHTML = `${x.a.p[x.c]}، ${Math.round(x.p)} ريال تقريباً`;
   const k = cal(x.a.id);
-  $('rideS').textContent = `تقريباً بين ${Math.round(x.p * 0.9)} و ${Math.round(x.p * 1.1)} ريال` + (k.n ? ` · مصحّح من ${k.n} مشوار` : ' · ما سجّلت مشاوير لهالتطبيق للحين');
+  $('rideS').textContent = `تقريباً بين ${Math.round(x.p * 0.9)} و ${Math.round(x.p * 1.1)} ريال` + (k.n ? `. مصحّح من ${k.n} مشوار.` : '. ما سجّلت مشاوير لهالتطبيق للحين.');
   $('rideOpen').classList.toggle('hide', !href);
   if (href) { $('rideOpen').href = href; $('rideOpen').textContent = `افتح ${x.a.n}`; }
   $('paid').value = ''; $('wait').value = '';
@@ -361,6 +371,7 @@ $$('#cls [data-c]').forEach(b => b.addEventListener('click', () => {
   ui.cls = b.dataset.c; $$('#cls [data-c]').forEach(x => x.setAttribute('aria-pressed', x === b));
   drawResults();
 }));
+$('meter').addEventListener('click', e => { if (e.target.closest('.meter')) openRide(ui.list[0]); });
 $('res').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) openRide(ui.list[+b.dataset.i]); });
 $('cancel').addEventListener('click', e => { e.preventDefault(); $('q').value = ''; $('q').blur(); ui.saveAs = null; ui.mapPick = false; screen(ui.route ? 'route' : 'home'); drawSugg(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('s-search')) { $('q').blur(); ui.saveAs = null; screen(ui.route ? 'route' : 'home'); } });
