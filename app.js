@@ -33,10 +33,23 @@ const cal = id => st.cal[id] || {f:1, n:0, w:null, wn:0};
 let ui = {from:null, to:null, active:'to', sort:'cheap', cls:'all', when:null, me:null, route:null, last:{}, picking:false};
 
 // ---------- map ----------
-const map = L.map('map', {zoomControl:false, attributionControl:true}).setView([24.7136, 46.6753], 12);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-}).addTo(map);
+// start where the user was last time, so the map doesn't load Riyadh first and then jump
+const start = st.lastView || [24.7136, 46.6753, 12];
+const map = L.map('map', {zoomControl:false, attributionControl:true, fadeAnimation:false}).setView([start[0], start[1]], start[2]);
+// CARTO's CDN serves OpenStreetMap tiles faster than tile.openstreetmap.org; fall back to OSM if it fails
+const TILE_OPTS = {maxZoom:19, keepBuffer:4, updateWhenZooming:false, detectRetina:false, crossOrigin:true};
+let tiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', Object.assign({
+  subdomains:'abcd',
+  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+}, TILE_OPTS)).addTo(map);
+let tileErrors = 0;
+tiles.on('tileerror', () => {
+  if (++tileErrors !== 8) return;
+  map.removeLayer(tiles);
+  tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', Object.assign({
+    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}, TILE_OPTS)).addTo(map);
+});
+map.on('moveend', () => { const c = map.getCenter(); st.lastView = [+c.lat.toFixed(4), +c.lng.toFixed(4), map.getZoom()]; save(); });
 const icon = cls => L.divIcon({className:'', html:`<div class="${cls}"></div>`, iconSize:[18,18], iconAnchor:[9,9]});
 let mFrom = null, mTo = null, mMe = null, line = null;
 
