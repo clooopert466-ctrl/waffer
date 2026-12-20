@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>وفِّر</title>
+<meta name="description" content="قارن سعر مشوارك بين تطبيقات التوصيل في السعودية، بدون حساب.">
+<meta name="theme-color" content="#d93425">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="وفِّر">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map" aria-label="الخريطة"></div>
+
+<form id="top" class="top" autocomplete="off">
+ <div class="fields">
+  <div class="f"><span class="pin from" aria-hidden="true"></span><input id="from" placeholder="موقعي الحالي" aria-label="من"></div>
+  <div class="f"><span class="pin to" aria-hidden="true"></span><input id="to" placeholder="وين تبي تروح؟" aria-label="إلى"></div>
+ </div>
+ <button type="button" id="swap" class="ic" aria-label="بدّل من وإلى">⇅</button>
+ <div class="when">
+  <button type="button" id="now" aria-pressed="true">اطلب الحين</button>
+  <button type="button" id="sched" aria-pressed="false">جدولة</button>
+  <input id="at" type="datetime-local" class="hide" aria-label="وقت المشوار">
+ </div>
+</form>
+
+<button type="button" id="locate" class="ic fab" aria-label="موقعي">◎</button>
+
+<section id="sheet" class="sheet">
+ <div class="grab" aria-hidden="true"></div>
+ <div id="pick">
+  <h2 id="pickh">اقتراحات</h2>
+  <ul id="sugg" class="list"></ul>
+  <button type="button" id="onmap" class="ghost">حدد على الخريطة</button>
+ </div>
+ <div id="out" class="hide">
+  <div class="sorts">
+   <button type="button" data-s="cheap" aria-pressed="true">الأرخص</button>
+   <button type="button" data-s="fast" aria-pressed="false">الأسرع</button>
+   <button type="button" id="gear" class="ic" aria-label="الإعدادات">⚙</button>
+  </div>
+  <div class="cls" id="cls">
+   <button type="button" data-c="all" aria-pressed="true">الكل</button>
+   <button type="button" data-c="0" aria-pressed="false">عادي</button>
+   <button type="button" data-c="1" aria-pressed="false">مميز</button>
+   <button type="button" data-c="2" aria-pressed="false">XL</button>
+  </div>
+  <p id="trip" class="trip"></p>
+  <ul id="res" class="res"></ul>
+  <p class="note">الأسعار تقريبية، والسعر النهائي داخل التطبيق. بعد المشوار اضغط على التطبيق واكتب كم دفعت وكم انتظرت، ويصير وفِّر أدق. وفِّر غير تابع لأي تطبيق توصيل.</p>
+ </div>
+</section>
+
+<dialog id="paidd">
+ <form method="dialog" id="paidf">
+  <h3 id="paidh">كم دفعت؟</h3>
+  <label for="paid">المبلغ (ريال)</label>
+  <input id="paid" type="number" inputmode="decimal" min="1">
+  <label for="wait">كم انتظرت الكابتن؟ (دقيقة)</label>
+  <input id="wait" type="number" inputmode="numeric" min="0">
+  <div class="row"><button value="ok" class="pri">حفظ</button><button value="cancel" class="ghost">إلغاء</button></div>
+ </form>
+</dialog>
+
+<dialog id="setd">
+ <form method="dialog" id="setf">
+  <h3>تسعيرة التطبيقات (ريال)</h3>
+  <div class="scroll"><table><thead><tr><th>التطبيق</th><th>فتحة</th><th>كيلو</th><th>دقيقة</th><th>أقل</th></tr></thead><tbody id="rates"></tbody></table></div>
+  <label for="m1">المميز أغلى من العادي بـ (مرّة)</label><input id="m1" type="number" inputmode="decimal" step="0.05" min="1">
+  <label for="m2">XL أغلى من العادي بـ (مرّة)</label><input id="m2" type="number" inputmode="decimal" step="0.05" min="1">
+  <h3>أضف تطبيق</h3>
+  <input id="an" list="sug" maxlength="24" placeholder="اسم التطبيق، مثلاً: إن درايف">
+  <datalist id="sug"><option value="إن درايف"><option value="ديدي"><option value="كيان"><option value="تو يو"></datalist>
+  <div class="four">
+   <input id="ab" type="number" inputmode="decimal" step="0.05" value="5" aria-label="فتحة">
+   <input id="ak" type="number" inputmode="decimal" step="0.05" value="1.45" aria-label="كيلو">
+   <input id="am" type="number" inputmode="decimal" step="0.05" value="0.3" aria-label="دقيقة">
+   <input id="amin" type="number" inputmode="decimal" step="0.5" value="9" aria-label="أقل سعر">
+  </div>
+  <button type="button" id="add" class="pri">أضف</button>
+  <div class="row"><button type="button" id="reset" class="ghost">رجّع الافتراضي</button><button type="button" id="recal" class="ghost">امسح التصحيحات</button></div>
+  <p class="note">التسعيرة الافتراضية تقديرية تقريباً، مو من الشركات. بياناتك كلها محفوظة في جوالك بس.</p>
+  <button value="close" class="pri">تم</button>
+ </form>
+</dialog>
+
+<div id="toast" class="toast" role="status"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="app.js"></script>
+</body>
+</html>
