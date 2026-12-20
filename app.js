@@ -268,8 +268,8 @@ function drawMap() {
   mTo = L.marker([b.lat, b.lon], {icon:icon('mk to', hm(arrive))}).addTo(map);
   if (ui.casing) map.removeLayer(ui.casing);
   ui.casing = R.geo ? L.geoJSON(R.geo, {style:CASING}).addTo(map) : null;
-  line = R.geo ? L.geoJSON(R.geo, {style:{color:'#d93425', weight:6, lineCap:'round'}}).addTo(map)
-               : L.polyline([[a.lat, a.lon], [b.lat, b.lon]], {color:'#d93425', weight:4, dashArray:'6 8'}).addTo(map);
+  line = R.geo ? L.geoJSON(R.geo, {style:{color:'#230064', weight:6, lineCap:'round'}}).addTo(map)
+               : L.polyline([[a.lat, a.lon], [b.lat, b.lon]], {color:'#230064', weight:4, dashArray:'6 8'}).addTo(map);
   setTimeout(() => map.fitBounds(line.getBounds(), {paddingTopLeft:[40, 190], paddingBottomRight:[40, window.innerHeight * 0.54]}), 280);
 }
 
