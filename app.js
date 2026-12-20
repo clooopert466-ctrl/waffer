@@ -20,10 +20,10 @@ const BASE = [
 // (it shows "Open" when the app is installed).
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const STORE = {
-  // scheme: an iPhone link that opens the installed app (careem:// checked on the owner's iPhone, Dec 2026).
+  // scheme: an iPhone link that opens the installed app (careem://, bolt://, jeeny:// checked on the owner's iPhone, Dec 2026; Kaiian and SAMA have none that works).
   careem:{ios:'https://apps.apple.com/sa/app/id592978487', android:'https://play.google.com/store/apps/details?id=com.careem.acma', pkg:'com.careem.acma', scheme:'careem://'},
-  bolt:  {ios:'https://apps.apple.com/sa/app/id675033630', android:'https://play.google.com/store/apps/details?id=ee.mtakso.client', pkg:'ee.mtakso.client'},
-  jeeny: {ios:'https://apps.apple.com/sa/app/id1178701124', android:'https://play.google.com/store/search?q=Jeeny&c=apps'},
+  bolt:  {ios:'https://apps.apple.com/sa/app/id675033630', android:'https://play.google.com/store/apps/details?id=ee.mtakso.client', pkg:'ee.mtakso.client', scheme:'bolt://'},
+  jeeny: {ios:'https://apps.apple.com/sa/app/id1178701124', android:'https://play.google.com/store/search?q=Jeeny&c=apps', scheme:'jeeny://'},
   kaiian:{ios:'https://apps.apple.com/sa/app/id1159653667', android:'https://play.google.com/store/search?q=Kaiian&c=apps'},
   sama:  {ios:'https://apps.apple.com/sa/app/id1605081866', android:'https://play.google.com/store/search?q=SAMA%20rides&c=apps'}
 };
