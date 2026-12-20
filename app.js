@@ -393,34 +393,6 @@ function drawResults() {
   updBook(); chips();
 }
 
-// ---------- ride detail ----------
-let cur = null;
-function openRide(x) {
-  cur = x;
-  const s = STORE[x.a.id], href = rideHref(x);
-  ui.copyDest = !!s;
-  $('rideStore').classList.toggle('hide', !(s && IOS && s.scheme)); if (s) $('rideStore').href = s.ios;
-  $('rideHow').textContent = x.a.id === 'uber' ? 'يفتح أوبر والوجهة جاهزة.' : (s ? (IOS && s.scheme || !IOS && s.pkg ? `ننسخ لك اسم الوجهة ونفتح ${x.a.n}. الصقها في خانة الوجهة.` : `ننسخ لك اسم الوجهة ونفتح صفحة ${x.a.n}. اضغط "فتح" والصق الوجهة.`) : '');
-  $('rideH').innerHTML = `${x.name}، ${Math.round(x.p)} ريال تقريباً`;
-  const k = cal(x.a.id);
-  $('rideS').textContent = `تقريباً بين ${Math.round(x.p * 0.9)} و ${Math.round(x.p * 1.1)} ريال` + (k.n ? `. مصحّح من ${k.n} مشوار.` : '. ما سجّلت مشاوير لهالتطبيق للحين.');
-  $('rideOpen').classList.toggle('hide', !href);
-  if (href) { $('rideOpen').target = /^https?:/.test(href) ? '_blank' : '_self'; $('rideOpen').href = href; $('rideOpen').textContent = `افتح ${x.a.n}`; }
-  $('rideEta').innerHTML = `${wait0(x)}<br>${arr0(x)}`;
-  $('paid').value = ''; $('wait').value = '';
-  $('rideD').showModal();
-}
-function wait0(x) { return `السيارة توصلك خلال <bdi dir="ltr">${x.eta.lo}-${x.eta.hi}</bdi> دقيقة${x.eta.real ? ' (من مشاويرك)' : ' تقريباً'}`; }
-function arr0(x) { const R = ui.route, t = trafficAt(ui.when || new Date()), m = R.mins * [1, 1.25, 1.6][t]; return `توصل الوجهة الساعة ${hm(new Date((ui.when || new Date()).getTime() + ((x.eta.lo + x.eta.hi) / 2 + m) * 6e4))} تقريباً`; }
-$('rideOpen').addEventListener('click', () => copyDest(cur));
-$('rideD').addEventListener('close', () => {
-  if ($('rideD').returnValue !== 'ok' || !cur) return;
-  const id = cur.a.id, k = cal(id), v = +$('paid').value, w = $('wait').value === '' ? null : +$('wait').value;
-  if (v > 0 && cur.raw) { const ratio = Math.min(3, Math.max(0.33, v / cur.raw)); k.f = k.n ? k.f * 0.6 + ratio * 0.4 : ratio; k.n++; }
-  if (w != null && w >= 0) { k.w = k.wn ? k.w * 0.6 + w * 0.4 : w; k.wn = (k.wn || 0) + 1; }
-  if (v > 0 || w != null) { st.cal[id] = k; save(); drawResults(); toast('تم، شكراً'); }
-});
-
 // ---------- pages: places, rates, invite, about ----------
 const SITE = location.href.split('#')[0].split('?')[0];
 function page(name) {
@@ -454,7 +426,7 @@ function page(name) {
   } else if (name === 'about') {
     h = `<h2>عن وفِّر</h2><p>وفِّر يقارن سعر مشوارك التقريبي بين تطبيقات التوصيل ويرتبها من الأرخص.</p>
       <p>ما يحتاج حساب، وما يربط حساباتك في أي تطبيق، وكل بياناتك محفوظة في جوالك بس. الأسعار تقديرية وتتحسن كل ما سجّلت كم دفعت.</p>
-      <p>${GC_CODE ? 'نحسب عدد مرات فتح التطبيق بس، بدون كوكيز وبدون أي بيانات شخصية (GoatCounter).' : ''}</p><p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط من OpenFreeMap وبيانات OpenStreetMap، والبحث من Photon (komoot) و Nominatim.</p><p>أوقات وصول السيارة تقديرية لين تسجّل كم انتظرت في مشاويرك.</p>`;
+      <p>${GC_CODE ? 'نحسب عدد مرات فتح التطبيق بس، بدون كوكيز وبدون أي بيانات شخصية (GoatCounter).' : ''}</p><p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط من OpenFreeMap وبيانات OpenStreetMap، والبحث من Photon (komoot) و Nominatim.</p><p>أوقات وصول السيارة تقديرية.</p>`;
   }
   $('pageB').innerHTML = h;
   $('page').showModal();
@@ -536,7 +508,6 @@ $('menu').addEventListener('click', e => {
 });
 $$('.sorts [data-s]').forEach(b => b.addEventListener('click', () => {
   ui.sel = 0; ui.sort = b.dataset.s; $$('.sorts [data-s]').forEach(x => x.setAttribute('aria-pressed', x === b));
-  if (ui.sort === 'fast' && !APPS.some(a => cal(a.id).w != null)) toast('أوقات الوصول تقديرية لين تسجّل كم انتظرت بعد مشاويرك');
   drawResults();
 }));
 $$('#cls [data-c]').forEach(b => b.addEventListener('click', () => {
@@ -550,7 +521,6 @@ $('res').addEventListener('click', e => {
   updBook(); chips();
 });
 $('bookGo').addEventListener('click', () => copyDest(ui.list[ui.sel]));
-$('bookInfo').addEventListener('click', () => { if (ui.list[ui.sel]) openRide(ui.list[ui.sel]); });
 $('cancel').addEventListener('click', e => { e.preventDefault(); $('q').value = ''; $('q').blur(); ui.saveAs = null; ui.mapPick = false; screen(ui.route ? 'route' : 'home'); drawSugg(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('s-search')) { $('q').blur(); ui.saveAs = null; screen(ui.route ? 'route' : 'home'); } });
 
