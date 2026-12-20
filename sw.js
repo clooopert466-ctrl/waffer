@@ -1,5 +1,5 @@
 // Keeps the app and recently seen map tiles on the phone, so reopening is fast.
-const APP = 'waffer-app-v5', TILES = 'waffer-tiles-v2', MAX_TILES = 600;
+const APP = 'waffer-app-v6', TILES = 'waffer-tiles-v2', MAX_TILES = 600;
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

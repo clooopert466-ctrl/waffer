@@ -14,6 +14,30 @@ const SURGE = [1,1.15,1.4], TRAFFIC = ['عادي','زحمة','ذروة'];
 const NOM = 'https://nominatim.openstreetmap.org';
 const OSRM = 'https://router.project-osrm.org/route/v1/driving/';
 const ME = 'موقعي الحالي', ONMAP = 'نقطة على الخريطة';
+// Well-known places in Abha and Khamis Mushait. Coordinates from OpenStreetMap (Nominatim), Dec 2026.
+const PLACES = [
+  ['مطار أبها الدولي','أبها',18.2416611,42.6537664,'✈'],
+  ['الراشد مول','أبها، طريق الملك فهد',18.2371051,42.5799541,'🛍'],
+  ['جامعة الملك خالد، المدينة الجامعية','أبها، الفرعاء',18.0884354,42.7132910,'🎓'],
+  ['جامعة الملك خالد، طريق الملك فهد','أبها، الفلت',18.2500252,42.5592269,'🎓'],
+  ['ممشى الضباب','أبها',18.1968254,42.5075814,'🌫'],
+  ['قرية المفتاحة','أبها، طريق الملك خالد',18.2131377,42.4955574,'🎨'],
+  ['قصر شدا','أبها، وسط المدينة',18.2165908,42.5009993,'🏛'],
+  ['الجبل الأخضر','أبها',18.2044275,42.5065566,'⛰'],
+  ['مستشفى عسير المركزي','أبها',18.1994872,42.5243292,'🏥'],
+  ['فندق قصر أبها','أبها، الشفاء',18.2103424,42.4834027,'🏨'],
+  ['مطل السودة','السودة',18.2704765,42.3636140,'⛰'],
+  ['أصداف مول','خميس مشيط، طريق الملك فهد',18.3060178,42.7322336,'🛍'],
+  ['وسط خميس مشيط','خميس مشيط',18.3000000,42.7333330,'📍'],
+  ['مستشفى القوات المسلحة بالجنوب','خميس مشيط، الهرير',18.2370732,42.7798001,'🏥'],
+  ['المستشفى السعودي الألماني عسير','خميس مشيط، طريق الملك فهد',18.2812178,42.6693431,'🏥'],
+  ['حديقة المليون','خميس مشيط',18.3090320,42.6298744,'🌳']
+].map(([name, sub, lat, lon, ic]) => ({name, sub, lat, lon, ic}));
+const near = p => { const c = ui.me || {lat:map.getCenter().lat, lon:map.getCenter().lng}; return hav(c, p) < 80; };
+const norm = s => s.replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+// Visit counter (GoatCounter, no cookies, no personal data). Empty = off.
+const GC_CODE = '';
+if (GC_CODE) { const s = document.createElement('script'); s.async = true; s.src = 'https://gc.zgo.at/count.js'; s.dataset.goatcounter = `https://${GC_CODE}.goatcounter.com/count`; document.head.appendChild(s); }
 
 const $ = i => document.getElementById(i);
 const $$ = s => document.querySelectorAll(s);
@@ -61,6 +85,7 @@ function locate(center) {
     if (mMe) mMe.setLatLng([ui.me.lat, ui.me.lon]); else mMe = L.marker([ui.me.lat, ui.me.lon], {icon:icon('me'), interactive:false}).addTo(map);
     if (!ui.from || ui.from.name === ME) ui.from = ui.me;
     if (center && !ui.to) map.setView([ui.me.lat, ui.me.lon], 15);
+    if (!ui.route) drawSugg();
     if (ui.to) route();
   }, () => toast('ما قدرت أحدد موقعك. اسمح بالموقع أو اختر من وين'), {enableHighAccuracy:true, timeout:10000});
 }
@@ -70,6 +95,8 @@ let qTimer = null, lastQ = 0;
 function search(q) {
   clearTimeout(qTimer);
   if (q.trim().length < 2) { drawSugg(); return; }
+  const local = PLACES.filter(p => norm(p.name + ' ' + p.sub).includes(norm(q.trim())));
+  if (local.length) drawList(local, 'أماكن مشهورة', true);
   qTimer = setTimeout(async () => {
     await new Promise(r => setTimeout(r, Math.max(0, 1100 - (Date.now() - lastQ))));
     lastQ = Date.now();
@@ -78,7 +105,7 @@ function search(q) {
       `&viewbox=${lon-0.6},${lat+0.6},${lon+0.6},${lat-0.6}`;
     try {
       const d = await (await fetch(url)).json();
-      drawList(d.map(x => ({name:x.name || x.display_name.split(/[،,]/)[0], sub:x.display_name, lat:+x.lat, lon:+x.lon, ic:'📍'})), 'نتائج البحث', true);
+      const seen = new Set(local.map(p => p.name)); drawList(local.concat(d.map(x => ({name:x.name || x.display_name.split(/[،,]/)[0], sub:x.display_name, lat:+x.lat, lon:+x.lon, ic:'📍'})).filter(x => !seen.has(x.name))), 'نتائج البحث', true);
     } catch (e) { toast('البحث ما اشتغل، تأكد من النت'); }
   }, 800);
 }
@@ -98,6 +125,8 @@ function drawSugg() {
   ];
   if (ui.editing === 'from' && ui.me) items.unshift(Object.assign({}, ui.me, {sub:'', ic:'◎'}));
   st.recent.slice(0, 6).forEach(x => items.push(Object.assign({}, x, {ic:'🕘'})));
+  const rn = new Set(st.recent.map(x => x.name));
+  PLACES.filter(p => near(p) && !rn.has(p.name)).forEach(p => items.push(p));
   drawList(items, ui.saveAs ? (ui.saveAs === 'home' ? 'ابحث عن عنوان البيت' : 'ابحث عن عنوان العمل') : (ui.editing === 'from' ? 'من وين؟' : 'اقتراحات'), true);
 }
 
@@ -186,7 +215,7 @@ function drawResults() {
   const R = ui.route; if (!R) return;
   const t = trafficAt(ui.when || new Date());
   const mins = R.mins * [1, 1.25, 1.6][t];
-  const facts = [`<span><b>${R.km.toFixed(1)}</b> كم</span>`, `<span><b>${Math.round(mins)}</b> دقيقة</span>`, `<span>زحمة <b>${TRAFFIC[t]}</b></span>`];
+  const facts = [`<span><b>${R.km.toFixed(1)}</b> كم</span>`, `<span><b>${Math.round(mins)}</b> دقيقة</span>`, `<span>الشارع <b>${TRAFFIC[t]}</b></span>`];
   if (ui.when) facts.push(`<span>${esc(ui.when.toLocaleString('ar-SA', {weekday:'long', hour:'numeric', minute:'2-digit'}))}</span>`);
   if (!R.real) facts.push('<span>مسافة تقديرية</span>');
   $('trip').innerHTML = facts.join('');
@@ -283,7 +312,7 @@ function page(name) {
   } else if (name === 'about') {
     h = `<h2>عن وفِّر</h2><p>وفِّر يقارن سعر مشوارك التقريبي بين تطبيقات التوصيل ويرتبها من الأرخص.</p>
       <p>ما يحتاج حساب، وما يربط حساباتك في أي تطبيق، وكل بياناتك محفوظة في جوالك بس. الأسعار تقديرية وتتحسن كل ما سجّلت كم دفعت.</p>
-      <p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط من OpenStreetMap.</p>`;
+      <p>${GC_CODE ? 'نحسب عدد مرات فتح التطبيق بس، بدون كوكيز وبدون أي بيانات شخصية (GoatCounter).' : ''}</p><p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط والأماكن من OpenStreetMap.</p>`;
   }
   $('pageB').innerHTML = h;
   $('page').showModal();
