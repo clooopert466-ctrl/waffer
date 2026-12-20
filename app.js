@@ -10,7 +10,10 @@ const BASE = [
   {id:'uber',   n:'أوبر', c:'#111111', r:{b:-1.2, k:1.622, m:0.15, min:10}, mu:[1, 1.15, 1.15], p:['UberX','Uber Comfort','UberXL'], sv:[['Uber Wait & Save', 0.79], ['UberX Saver', 0.85]]},
   {id:'careem', n:'كريم', c:'#2fb35b', r:{b:-5.4, k:1.874, m:0.15, min:10}, mu:[1, 1.3, 1.53], p:['كريم Go','كريم Business','كريم Max'], sv:[['كريم Go توفير', 0.86]]},
   {id:'bolt',   n:'بولت', c:'#1a9e63', r:{b:0, k:1.402, m:0.15, min:9},  p:['Bolt','Bolt Comfort','Bolt XL']},
-  {id:'jeeny',  n:'جيني', c:'#f5a300', r:{b:0, k:1.5,   m:0.15, min:9},  p:['جيني اقتصادي','جيني مميز','جيني عائلي']}
+  {id:'jeeny',  n:'جيني', c:'#f5a300', r:{b:0, k:1.5,   m:0.15, min:9},  p:['جيني اقتصادي','جيني مميز','جيني عائلي']},
+  // Saudi apps added at the owner's request. No real fares yet: priced like Jeeny until people log what they paid.
+  {id:'kaiian', n:'كيان', c:'#5b2d8e', r:{b:0, k:1.5,   m:0.15, min:9},  p:['كيان اقتصادي','كيان مميز','كيان عائلي']},
+  {id:'sama',   n:'سما',  c:'#0a84c6', r:{b:0, k:1.5,   m:0.15, min:9},  p:['سما اقتصادي','سما مميز','سما عائلي']}
 ];
 // Only Uber documents a link that opens a trip with the destination filled in.
 // For the others there is no official link: we copy the destination and open the app's store page
@@ -20,7 +23,9 @@ const STORE = {
   // scheme: an iPhone link that opens the installed app (careem:// checked on the owner's iPhone, Dec 2026).
   careem:{ios:'https://apps.apple.com/sa/app/id592978487', android:'https://play.google.com/store/apps/details?id=com.careem.acma', pkg:'com.careem.acma', scheme:'careem://'},
   bolt:  {ios:'https://apps.apple.com/sa/app/id675033630', android:'https://play.google.com/store/apps/details?id=ee.mtakso.client', pkg:'ee.mtakso.client'},
-  jeeny: {ios:'https://apps.apple.com/sa/app/id1178701124', android:'https://play.google.com/store/search?q=Jeeny&c=apps'}
+  jeeny: {ios:'https://apps.apple.com/sa/app/id1178701124', android:'https://play.google.com/store/search?q=Jeeny&c=apps'},
+  kaiian:{ios:'https://apps.apple.com/sa/app/id1159653667', android:'https://play.google.com/store/search?q=Kaiian&c=apps'},
+  sama:  {ios:'https://apps.apple.com/sa/app/id1605081866', android:'https://play.google.com/store/search?q=SAMA%20rides&c=apps'}
 };
 const PAL = ['#7b61ff','#0099cc','#e0559b','#8a6d3b','#2e7d6b','#c2185b'];
 const CLS = ['عادي','مميز','XL'], MULT = [1,1.3,1.5], SEATS = ['1-4','1-4','1-6'];
