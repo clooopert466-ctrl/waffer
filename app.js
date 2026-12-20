@@ -246,6 +246,9 @@ async function route() {
   screen('route');
   $('fromT').textContent = a.name; $('toT').textContent = b.name;
   const seq = ++routeSeq;
+  ui.sel = 0; ui.list = [];
+  $('trip').textContent = 'نحسب الأسعار…'; $('book').classList.add('hide');
+  $('res').innerHTML = '<li class="sk"></li>'.repeat(5);
   let km = hav(a, b) * 1.35, mins = km / 35 * 60, geo = null, real = false;
   try {
     const d = await (await fetch(`${OSRM}${a.lon},${a.lat};${b.lon},${b.lat}?overview=simplified&geometries=geojson`)).json();
@@ -261,13 +264,42 @@ function drawMap() {
   for (const m of [mFrom, mTo, line]) if (m) map.removeLayer(m);
   const t = trafficAt(ui.when || new Date()), mins = R.mins * [1, 1.25, 1.6][t];
   const arrive = new Date((ui.when || new Date()).getTime() + mins * 6e4);
-  mFrom = a.name === ME ? null : L.marker([a.lat, a.lon], {icon:icon('mk')}).addTo(map);
+  mFrom = L.marker([a.lat, a.lon], {icon:icon(a.name === ME ? 'nomk' : 'mk'), interactive:false}).addTo(map);
   mTo = L.marker([b.lat, b.lon], {icon:icon('mk to', hm(arrive))}).addTo(map);
   if (ui.casing) map.removeLayer(ui.casing);
   ui.casing = R.geo ? L.geoJSON(R.geo, {style:CASING}).addTo(map) : null;
   line = R.geo ? L.geoJSON(R.geo, {style:{color:'#d93425', weight:6, lineCap:'round'}}).addTo(map)
                : L.polyline([[a.lat, a.lon], [b.lat, b.lon]], {color:'#d93425', weight:4, dashArray:'6 8'}).addTo(map);
   setTimeout(() => map.fitBounds(line.getBounds(), {paddingTopLeft:[40, 190], paddingBottomRight:[40, window.innerHeight * 0.54]}), 280);
+}
+
+// Chips on the map for the chosen option: car arrival at the pickup, arrival time range at the destination.
+function chips() {
+  const R = ui.route, x = ui.list && ui.list[ui.sel]; if (!R || !mFrom || !mTo) return;
+  const start = ui.when || new Date(), m = R.mins * [1, 1.25, 1.6][trafficAt(start)];
+  const at = d => hm(new Date(start.getTime() + d * 6e4));
+  mFrom.setIcon(icon(ui.from.name === ME ? 'nomk' : 'mk', x ? `<bdi dir="ltr">${Math.round((x.eta.lo + x.eta.hi) / 2)}</bdi> د` : ''));
+  mTo.setIcon(icon('mk to', x ? `<bdi>${at(x.eta.lo + m)}</bdi> – <bdi>${at(x.eta.hi + m)}</bdi>` : at(m)));
+}
+function rideHref(x) {
+  const a = ui.from, b = ui.to, s = STORE[x.a.id];
+  if (x.a.id === 'uber') return `https://m.uber.com/ul/?action=setPickup` +
+    (a && a.name !== ME ? `&pickup[latitude]=${a.lat}&pickup[longitude]=${a.lon}&pickup[nickname]=${encodeURIComponent(a.name)}` : '&pickup=my_location') +
+    `&dropoff[latitude]=${b.lat}&dropoff[longitude]=${b.lon}&dropoff[nickname]=${encodeURIComponent(b.name)}&dropoff[formatted_address]=${encodeURIComponent(b.name)}`;
+  return s ? (IOS ? s.ios : s.android) : '';
+}
+function updBook() {
+  const x = ui.list && ui.list[ui.sel];
+  $('book').classList.toggle('hide', !x);
+  if (!x) return;
+  const href = rideHref(x);
+  $('bookGo').classList.toggle('hide', !href);
+  $('bookGo').href = href || '#';
+  $('bookGo').textContent = `اطلب في ${x.a.n}، ${Math.round(x.p)} ريال`;
+}
+async function copyDest(x) {
+  if (!x || x.a.id === 'uber' || !STORE[x.a.id] || !ui.to) return;
+  try { await navigator.clipboard.writeText(ui.to.name); toast('نسخنا الوجهة، الصقها في ' + x.a.n); } catch (e) {}
 }
 
 // ---------- results ----------
@@ -309,32 +341,22 @@ function drawResults() {
   const start0 = ui.when || new Date();
   const wait = x => `السيارة توصلك خلال <bdi dir="ltr">${x.eta.lo}-${x.eta.hi}</bdi> د${x.eta.real ? '' : ' تقريباً'}`;
   const arr = x => `توصل الوجهة ${hm(new Date(start0.getTime() + ((x.eta.lo + x.eta.hi) / 2 + mins) * 6e4))}`;
-  if (!list.length) { $('meter').innerHTML = ''; $('res').innerHTML = '<li class="empty">ما فيه خيار يناسب الفلاتر. خفّف الفلاتر عشان تطلع لك خيارات.</li>'; return; }
-  // the cheapest (or fastest) option is shown as a taxi-meter readout
-  const top = list[0];
-  $('meter').innerHTML = `<button type="button" class="meter" data-i="0">
-    <span class="mlab">${ui.sort === 'fast' ? 'أسرع خيار' : 'أرخص خيار'}</span>
-    <span class="mnum"><bdi dir="ltr">${Math.round(top.p)}</bdi><small>ريال تقريباً</small></span>
-    <span class="mapp"><span class="av" style="background:${top.a.c}">${top.a.n.charAt(0)}</span><span><b>${top.name}</b><span class="sub"><span>${wait(top)}</span><span>${arr(top)}</span></span></span><span class="mgo">افتح</span></span>
-  </button>`;
-  $('res').innerHTML = list.slice(1).map((x, j) => `<li><button type="button" data-i="${j + 1}">
+  if (!(ui.sel < list.length)) ui.sel = 0;
+  if (!list.length) { $('res').innerHTML = '<li class="empty">ما فيه خيار يناسب الفلاتر. خفّف الفلاتر عشان تطلع لك خيارات.</li>'; updBook(); chips(); return; }
+  $('res').innerHTML = list.map((x, j) => `<li><button type="button" data-i="${j}" aria-pressed="${j === ui.sel}">
       <span class="av" style="background:${x.a.c}">${x.a.n.charAt(0)}</span>
       <span><span class="nm">${x.name}</span><span class="sub"><span>${wait(x)}</span><span>${arr(x)}</span><span>👤 <bdi dir="ltr">${SEATS[x.c]}</bdi></span></span></span>
       <span class="pr"><bdi dir="ltr">${Math.round(x.p)}</bdi><small>ريال</small></span>
     </button></li>`).join('');
+  updBook(); chips();
 }
 
 // ---------- ride detail ----------
 let cur = null;
 function openRide(x) {
   cur = x;
-  const a = ui.from, b = ui.to;
-  const s = STORE[x.a.id];
-  let href = s ? (IOS ? s.ios : s.android) : '';
+  const s = STORE[x.a.id], href = rideHref(x);
   ui.copyDest = !!s;
-  if (x.a.id === 'uber') href = `https://m.uber.com/ul/?action=setPickup` +
-    (a && a.name !== ME ? `&pickup[latitude]=${a.lat}&pickup[longitude]=${a.lon}&pickup[nickname]=${encodeURIComponent(a.name)}` : '&pickup=my_location') +
-    `&dropoff[latitude]=${b.lat}&dropoff[longitude]=${b.lon}&dropoff[nickname]=${encodeURIComponent(b.name)}&dropoff[formatted_address]=${encodeURIComponent(b.name)}`;
   $('rideHow').textContent = x.a.id === 'uber' ? 'يفتح أوبر والوجهة جاهزة.' : (s ? `ننسخ لك اسم الوجهة ونفتح صفحة ${x.a.n}. اضغط "فتح" والصق الوجهة.` : '');
   $('rideH').innerHTML = `${x.name}، ${Math.round(x.p)} ريال تقريباً`;
   const k = cal(x.a.id);
@@ -475,16 +497,22 @@ $('menu').addEventListener('click', e => {
   if (go) page(go);
 });
 $$('.sorts [data-s]').forEach(b => b.addEventListener('click', () => {
-  ui.sort = b.dataset.s; $$('.sorts [data-s]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  ui.sel = 0; ui.sort = b.dataset.s; $$('.sorts [data-s]').forEach(x => x.setAttribute('aria-pressed', x === b));
   if (ui.sort === 'fast' && !APPS.some(a => cal(a.id).w != null)) toast('أوقات الوصول تقديرية لين تسجّل كم انتظرت بعد مشاويرك');
   drawResults();
 }));
 $$('#cls [data-c]').forEach(b => b.addEventListener('click', () => {
-  ui.cls = b.dataset.c; $$('#cls [data-c]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  ui.sel = 0; ui.cls = b.dataset.c; $$('#cls [data-c]').forEach(x => x.setAttribute('aria-pressed', x === b));
   drawResults();
 }));
-$('meter').addEventListener('click', e => { if (e.target.closest('.meter')) openRide(ui.list[0]); });
-$('res').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) openRide(ui.list[+b.dataset.i]); });
+$('res').addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]'); if (!b) return;
+  ui.sel = +b.dataset.i;
+  $$('#res button[data-i]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  updBook(); chips();
+});
+$('bookGo').addEventListener('click', () => copyDest(ui.list[ui.sel]));
+$('bookInfo').addEventListener('click', () => { if (ui.list[ui.sel]) openRide(ui.list[ui.sel]); });
 $('cancel').addEventListener('click', e => { e.preventDefault(); $('q').value = ''; $('q').blur(); ui.saveAs = null; ui.mapPick = false; screen(ui.route ? 'route' : 'home'); drawSugg(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('s-search')) { $('q').blur(); ui.saveAs = null; screen(ui.route ? 'route' : 'home'); } });
 
