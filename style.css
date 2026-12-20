@@ -8,8 +8,10 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 input{width:100%;font-size:16px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:44px}
 .hide{display:none!important}
 #map{position:fixed;inset:0;z-index:0}
-.leaflet-container{font-family:inherit}
-.leaflet-control-attribution{font-size:10px}
+.maplibregl-map{font-family:inherit}
+.maplibregl-ctrl-attrib{font-size:10px}
+.mkw{width:18px;height:18px}
+.mkw>div{position:absolute;inset:0}
 
 .fl{position:fixed;z-index:10;background:#fff;color:var(--asph);box-shadow:0 1px 6px rgb(0 0 0/.18);width:48px;height:48px;font-size:20px}
 .menuB{top:calc(env(safe-area-inset-top) + 12px);inset-inline-end:12px;border-radius:12px}

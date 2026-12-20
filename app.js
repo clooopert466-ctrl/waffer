@@ -73,20 +73,43 @@ const cal = id => st.cal[id] || {f:1, n:0, w:null, wn:0};
 let ui = {from:null, to:null, editing:'to', sort:'cheap', cls:'all', when:null, me:null, route:null, items:[], mapPick:false, saveAs:null};
 
 // ---------- screens: home → search → route ----------
-function screen(s) { document.body.className = 's-' + s; setTimeout(() => map.invalidateSize(), 260); }
+function screen(s) { document.body.className = 's-' + s; setTimeout(() => map.resize(), 260); }
 
 // ---------- map ----------
-const start = st.lastView || [24.7136, 46.6753, 12];
-const map = L.map('map', {zoomControl:false, attributionControl:true, fadeAnimation:false}).setView([start[0], start[1]], start[2]);
-const TILE_OPTS = {maxZoom:19, keepBuffer:4, updateWhenZooming:false, crossOrigin:true};
-// casing under the route so it reads like a road
-const CASING = {color:'#ffffff', weight:10, opacity:.9};
-// OpenStreetMap's own tile servers (no key needed). CARTO now requires an API key.
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', Object.assign({
-  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}, TILE_OPTS)).addTo(map);
-map.on('moveend', () => { const c = map.getCenter(); st.lastView = [+c.lat.toFixed(4), +c.lng.toFixed(4), map.getZoom()]; save(); });
-const icon = (cls, chip) => L.divIcon({className:'', html:`<div class="${cls}"></div>${chip ? `<span class="chip">${chip}</span>` : ''}`, iconSize:[18,18], iconAnchor:[9,9]});
-let mFrom = null, mTo = null, mMe = null, line = null;
+// MapLibre drawing OpenFreeMap vector tiles (free, no key) with our own light style in map-style.json:
+// beige land, blue-grey roads, grey labels. Arabic labels are joined by Mapbox's RTL text plugin.
+maplibregl.setRTLTextPlugin('https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js', true).catch?.(() => {});
+const start = st.mv || [24.7136, 46.6753, 11];
+const map = new maplibregl.Map({container:'map', style:'map-style.json', center:[start[1], start[0]], zoom:start[2],
+  attributionControl:{compact:true}, pitchWithRotate:false, dragRotate:false, maxZoom:18});
+map.touchZoomRotate.disableRotation();
+const mapReady = new Promise(r => map.on('load', r));
+// iOS and some browsers size the canvas before the layout settles: resize once things have loaded.
+mapReady.then(() => map.resize()); addEventListener('load', () => map.resize());
+mapReady.then(() => {
+  map.addSource('route', {type:'geojson', data:{type:'FeatureCollection', features:[]}});
+  map.addLayer({id:'route-case', type:'line', source:'route', filter:['!=', ['get', 'est'], 1], layout:{'line-cap':'round', 'line-join':'round'}, paint:{'line-color':'#ffffff', 'line-width':10}});
+  map.addLayer({id:'route-line', type:'line', source:'route', filter:['!=', ['get', 'est'], 1], layout:{'line-cap':'round', 'line-join':'round'}, paint:{'line-color':'#230064', 'line-width':6}});
+  map.addLayer({id:'route-est', type:'line', source:'route', filter:['==', ['get', 'est'], 1], paint:{'line-color':'#230064', 'line-width':4, 'line-dasharray':[1.5, 2]}});
+});
+map.on('moveend', () => { const c = map.getCenter(); st.mv = [+c.lat.toFixed(4), +c.lng.toFixed(4), +map.getZoom().toFixed(1)]; save(); });
+const iconHtml = (cls, chip) => `<div class="${cls}"></div>${chip ? `<span class="chip">${chip}</span>` : ''}`;
+// A marker with an optional chip above it; m.set(cls, chip) redraws it.
+function marker(lat, lon, cls, chip) {
+  const el = document.createElement('div'); el.className = 'mkw'; el.innerHTML = iconHtml(cls, chip);
+  const m = new maplibregl.Marker({element:el}).setLngLat([lon, lat]).addTo(map);
+  m.set = (c, ch) => { el.innerHTML = iconHtml(c, ch); };
+  return m;
+}
+async function showRoute(geo, a, b) {
+  await mapReady;
+  const coords = geo ? geo.coordinates : [[a.lon, a.lat], [b.lon, b.lat]];
+  map.getSource('route').setData({type:'Feature', properties:{est:geo ? 0 : 1}, geometry:{type:'LineString', coordinates:coords}});
+  const bb = coords.reduce((bx, c) => bx.extend(c), new maplibregl.LngLatBounds(coords[0], coords[0]));
+  map.fitBounds(bb, {padding:{top:190, bottom:Math.round(window.innerHeight * 0.54), left:70, right:70}, duration:500, maxZoom:16});
+}
+async function clearRoute() { await mapReady; map.getSource('route').setData({type:'FeatureCollection', features:[]}); }
+let mFrom = null, mTo = null, mMe = null;
 
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2600); }
 
@@ -95,9 +118,9 @@ function locate(center) {
   if (!navigator.geolocation) { toast('جهازك ما يدعم تحديد الموقع'); return; }
   navigator.geolocation.getCurrentPosition(p => {
     ui.me = {name:ME, lat:p.coords.latitude, lon:p.coords.longitude};
-    if (mMe) mMe.setLatLng([ui.me.lat, ui.me.lon]); else mMe = L.marker([ui.me.lat, ui.me.lon], {icon:icon('me'), interactive:false}).addTo(map);
+    if (mMe) mMe.setLngLat([ui.me.lon, ui.me.lat]); else mMe = marker(ui.me.lat, ui.me.lon, 'me');
     if (!ui.from || ui.from.name === ME) ui.from = ui.me;
-    if (center && !ui.to) map.setView([ui.me.lat, ui.me.lon], 15);
+    if (center && !ui.to) map.jumpTo({center:[ui.me.lon, ui.me.lat], zoom:14});
     if (!ui.route) drawSugg();
     if (ui.to) route();
   }, () => toast('ما قدرت أحدد موقعك. اسمح بالموقع أو اختر من وين'), {enableHighAccuracy:true, timeout:10000});
@@ -220,8 +243,8 @@ function openSearch(which) {
 function goHome() {
   ui.to = null; ui.route = null; ui.editing = 'to'; ui.saveAs = null;
   if (ui.me) ui.from = ui.me;
-  for (const m of [mFrom, mTo, line, ui.casing]) if (m) map.removeLayer(m);
-  mFrom = mTo = line = ui.casing = null;
+  for (const m of [mFrom, mTo]) if (m) m.remove();
+  mFrom = mTo = null; clearRoute();
   $('q').value = ''; $('q').placeholder = 'وين تبي تروح؟';
   screen('home'); drawSugg();
 }
@@ -261,16 +284,12 @@ async function route() {
 }
 function drawMap() {
   const a = ui.from, b = ui.to, R = ui.route; if (!a || !b || !R) return;
-  for (const m of [mFrom, mTo, line]) if (m) map.removeLayer(m);
+  for (const m of [mFrom, mTo]) if (m) m.remove();
   const t = trafficAt(ui.when || new Date()), mins = R.mins * [1, 1.25, 1.6][t];
   const arrive = new Date((ui.when || new Date()).getTime() + mins * 6e4);
-  mFrom = L.marker([a.lat, a.lon], {icon:icon(a.name === ME ? 'nomk' : 'mk'), interactive:false}).addTo(map);
-  mTo = L.marker([b.lat, b.lon], {icon:icon('mk to', hm(arrive))}).addTo(map);
-  if (ui.casing) map.removeLayer(ui.casing);
-  ui.casing = R.geo ? L.geoJSON(R.geo, {style:CASING}).addTo(map) : null;
-  line = R.geo ? L.geoJSON(R.geo, {style:{color:'#230064', weight:6, lineCap:'round'}}).addTo(map)
-               : L.polyline([[a.lat, a.lon], [b.lat, b.lon]], {color:'#230064', weight:4, dashArray:'6 8'}).addTo(map);
-  setTimeout(() => map.fitBounds(line.getBounds(), {paddingTopLeft:[40, 190], paddingBottomRight:[40, window.innerHeight * 0.54]}), 280);
+  mFrom = marker(a.lat, a.lon, a.name === ME ? 'nomk' : 'mk');
+  mTo = marker(b.lat, b.lon, 'mk to', hm(arrive));
+  setTimeout(() => showRoute(R.geo, a, b), 280);
 }
 
 // Chips on the map for the chosen option: car arrival at the pickup, arrival time range at the destination.
@@ -278,8 +297,8 @@ function chips() {
   const R = ui.route, x = ui.list && ui.list[ui.sel]; if (!R || !mFrom || !mTo) return;
   const start = ui.when || new Date(), m = R.mins * [1, 1.25, 1.6][trafficAt(start)];
   const at = d => hm(new Date(start.getTime() + d * 6e4));
-  mFrom.setIcon(icon(ui.from.name === ME ? 'nomk' : 'mk', x ? `<bdi dir="ltr">${Math.round((x.eta.lo + x.eta.hi) / 2)}</bdi> د` : ''));
-  mTo.setIcon(icon('mk to', x ? `<bdi>${at(x.eta.lo + m)}</bdi> – <bdi>${at(x.eta.hi + m)}</bdi>` : at(m)));
+  mFrom.set(ui.from.name === ME ? 'nomk' : 'mk', x ? `<bdi dir="ltr">${Math.round((x.eta.lo + x.eta.hi) / 2)}</bdi> د` : '');
+  mTo.set('mk to', x ? `<bdi>${at(x.eta.lo + m)}</bdi> – <bdi>${at(x.eta.hi + m)}</bdi>` : at(m));
 }
 function rideHref(x) {
   const a = ui.from, b = ui.to, s = STORE[x.a.id];
@@ -416,7 +435,7 @@ function page(name) {
   } else if (name === 'about') {
     h = `<h2>عن وفِّر</h2><p>وفِّر يقارن سعر مشوارك التقريبي بين تطبيقات التوصيل ويرتبها من الأرخص.</p>
       <p>ما يحتاج حساب، وما يربط حساباتك في أي تطبيق، وكل بياناتك محفوظة في جوالك بس. الأسعار تقديرية وتتحسن كل ما سجّلت كم دفعت.</p>
-      <p>${GC_CODE ? 'نحسب عدد مرات فتح التطبيق بس، بدون كوكيز وبدون أي بيانات شخصية (GoatCounter).' : ''}</p><p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط والأماكن من OpenStreetMap، والبحث من Photon (komoot) و Nominatim.</p><p>أوقات وصول السيارة تقديرية لين تسجّل كم انتظرت في مشاويرك.</p>`;
+      <p>${GC_CODE ? 'نحسب عدد مرات فتح التطبيق بس، بدون كوكيز وبدون أي بيانات شخصية (GoatCounter).' : ''}</p><p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط من OpenFreeMap وبيانات OpenStreetMap، والبحث من Photon (komoot) و Nominatim.</p><p>أوقات وصول السيارة تقديرية لين تسجّل كم انتظرت في مشاويرك.</p>`;
   }
   $('pageB').innerHTML = h;
   $('page').showModal();
@@ -484,7 +503,7 @@ $('list').addEventListener('click', e => {
   if (b.dataset.map) { ui.mapPick = true; screen(ui.route ? 'route' : 'home'); toast(ui.editing === 'from' ? 'اضغط على الخريطة: من وين' : 'اضغط على الخريطة: وين تبي تروح'); return; }
   pick(ui.items[+b.dataset.i]);
 });
-map.on('click', e => { if (!ui.mapPick) return; ui.mapPick = false; pick({name:ONMAP, lat:e.latlng.lat, lon:e.latlng.lng}); });
+map.on('click', e => { if (!ui.mapPick) return; ui.mapPick = false; pick({name:ONMAP, lat:e.lngLat.lat, lon:e.lngLat.lng}); });
 $('back').addEventListener('click', goHome);
 $('fromRow').addEventListener('click', () => openSearch('from'));
 $('toRow').addEventListener('click', () => openSearch('to'));
