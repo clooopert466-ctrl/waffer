@@ -7,7 +7,7 @@
 // Wait & Save 13.90 / 128.92; Careem Go 16.39 / —, Budget 14.05 / 153.17, Max 25.02 / —; Bolt 16.00 / —.
 // Uber now within about ±3% on both trips. Careem's long trip is inferred from Budget. Bolt and Jeeny need more data.
 const BASE = [
-  {id:'uber',   n:'أوبر', c:'#111111', r:{b:-1.2, k:1.622, m:0.15, min:10}, mu:[1, 1.3, 1.15], p:['UberX','Uber Comfort','UberXL'], sv:[['Uber Wait & Save', 0.79], ['UberX Saver', 0.86]]},
+  {id:'uber',   n:'أوبر', c:'#111111', r:{b:-1.2, k:1.622, m:0.15, min:10}, mu:[1, 1.15, 1.15], p:['UberX','Uber Comfort','UberXL'], sv:[['Uber Wait & Save', 0.79], ['UberX Saver', 0.85]]},
   {id:'careem', n:'كريم', c:'#2fb35b', r:{b:-5.4, k:1.874, m:0.15, min:10}, mu:[1, 1.3, 1.53], p:['كريم Go','كريم Business','كريم Max'], sv:[['كريم Go توفير', 0.86]]},
   {id:'bolt',   n:'بولت', c:'#1a9e63', r:{b:0, k:1.402, m:0.15, min:9},  p:['Bolt','Bolt Comfort','Bolt XL']},
   {id:'jeeny',  n:'جيني', c:'#f5a300', r:{b:0, k:1.5,   m:0.15, min:9},  p:['جيني اقتصادي','جيني مميز','جيني عائلي']}
@@ -383,6 +383,7 @@ function openRide(x) {
   cur = x;
   const s = STORE[x.a.id], href = rideHref(x);
   ui.copyDest = !!s;
+  $('rideStore').classList.toggle('hide', !(s && IOS && s.scheme)); if (s) $('rideStore').href = s.ios;
   $('rideHow').textContent = x.a.id === 'uber' ? 'يفتح أوبر والوجهة جاهزة.' : (s ? (IOS && s.scheme || !IOS && s.pkg ? `ننسخ لك اسم الوجهة ونفتح ${x.a.n}. الصقها في خانة الوجهة.` : `ننسخ لك اسم الوجهة ونفتح صفحة ${x.a.n}. اضغط "فتح" والصق الوجهة.`) : '');
   $('rideH').innerHTML = `${x.name}، ${Math.round(x.p)} ريال تقريباً`;
   const k = cal(x.a.id);
@@ -395,14 +396,7 @@ function openRide(x) {
 }
 function wait0(x) { return `السيارة توصلك خلال <bdi dir="ltr">${x.eta.lo}-${x.eta.hi}</bdi> دقيقة${x.eta.real ? ' (من مشاويرك)' : ' تقريباً'}`; }
 function arr0(x) { const R = ui.route, t = trafficAt(ui.when || new Date()), m = R.mins * [1, 1.25, 1.6][t]; return `توصل الوجهة الساعة ${hm(new Date((ui.when || new Date()).getTime() + ((x.eta.lo + x.eta.hi) / 2 + m) * 6e4))} تقريباً`; }
-// If an app link (careem://) does not open the app because it is not installed, go to the store page instead.
-function storeFallback(x) {
-  const s = x && STORE[x.a.id]; if (!s || !IOS || !s.scheme) return;
-  const t = setTimeout(() => { if (!document.hidden) location.href = s.ios; }, 1600);
-  const stop = () => { if (document.hidden) clearTimeout(t); };
-  document.addEventListener('visibilitychange', stop, {once:true});
-}
-$('rideOpen').addEventListener('click', () => { copyDest(cur); storeFallback(cur); });
+$('rideOpen').addEventListener('click', () => copyDest(cur));
 $('rideD').addEventListener('close', () => {
   if ($('rideD').returnValue !== 'ok' || !cur) return;
   const id = cur.a.id, k = cal(id), v = +$('paid').value, w = $('wait').value === '' ? null : +$('wait').value;
@@ -541,7 +535,7 @@ $('res').addEventListener('click', e => {
   $$('#res button[data-i]').forEach(x => x.setAttribute('aria-pressed', x === b));
   updBook(); chips();
 });
-$('bookGo').addEventListener('click', () => { copyDest(ui.list[ui.sel]); storeFallback(ui.list[ui.sel]); });
+$('bookGo').addEventListener('click', () => copyDest(ui.list[ui.sel]));
 $('bookInfo').addEventListener('click', () => { if (ui.list[ui.sel]) openRide(ui.list[ui.sel]); });
 $('cancel').addEventListener('click', e => { e.preventDefault(); $('q').value = ''; $('q').blur(); ui.saveAs = null; ui.mapPick = false; screen(ui.route ? 'route' : 'home'); drawSugg(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('s-search')) { $('q').blur(); ui.saveAs = null; screen(ui.route ? 'route' : 'home'); } });
