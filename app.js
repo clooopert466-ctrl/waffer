@@ -7,13 +7,22 @@
 // Wait & Save 13.90 / 128.92; Careem Go 16.39 / —, Budget 14.05 / 153.17, Max 25.02 / —; Bolt 16.00 / —.
 // Uber now within about ±3% on both trips. Careem's long trip is inferred from Budget. Bolt and Jeeny need more data.
 const BASE = [
-  {id:'uber',   n:'أوبر', c:'#111111', r:{b:-1.2, k:1.622, m:0.15, min:10}, mu:[1, 1.15, 1.15], p:['UberX','Uber Comfort','UberXL'], sv:[['Uber Wait & Save', 0.79], ['UberX Saver', 0.85]]},
-  {id:'careem', n:'كريم', c:'#2fb35b', r:{b:-5.4, k:1.874, m:0.15, min:10}, mu:[1, 1.3, 1.53], p:['كريم Go','كريم Business','كريم Max'], sv:[['كريم Go توفير', 0.86]]},
-  {id:'bolt',   n:'بولت', c:'#1a9e63', r:{b:0, k:1.402, m:0.15, min:9},  p:['Bolt','Bolt Comfort','Bolt XL']},
-  {id:'jeeny',  n:'جيني', c:'#f5a300', r:{b:0, k:1.5,   m:0.15, min:9},  p:['جيني اقتصادي','جيني مميز','جيني عائلي']},
+  // Uber factors fitted to real fares (short ~11 km and long ~91 km): Priority 20.98/172.98, Comfort 19.98-20.98/179.98,
+  // UberXL 25.98/182.99 against UberX 16.95-17.96/159.94. Black has no Abha data: estimate.
+  {id:'uber',   n:'أوبر', c:'#111111', r:{b:-1.2, k:1.622, m:0.15, min:10}, mu:[[1,0], [1.063,3], [1.12,0.9], [1.8,5], [1.098,7.4]],
+   p:['UberX','أوبر أولوية','Uber Comfort','Uber Black','UberXL'], sv:[['Uber Wait & Save', 0.79], ['UberX Saver', 0.85]]},
+  // Careem Max 25.02 vs Go 16.39 on the short trip. Business is Careem's top class: estimate.
+  {id:'careem', n:'كريم', c:'#2fb35b', r:{b:-5.4, k:1.874, m:0.15, min:10}, mu:[[1,0], null, null, [1.6,0], [1.53,0]],
+   p:['كريم Go','','','كريم Business','كريم Max'], sv:[['كريم Go توفير', 0.86]]},
+  {id:'bolt',   n:'بولت', c:'#1a9e63', r:{b:0, k:1.402, m:0.15, min:9},  mu:[[1,0], null, [1.2,0], null, [1.5,0]],
+   p:['Bolt','','Bolt Comfort','','Bolt XL']},
+  {id:'jeeny',  n:'جيني', c:'#f5a300', r:{b:0, k:1.5,   m:0.15, min:9},  mu:[[1,0], null, [1.25,0], null, [1.5,0]],
+   p:['جيني اقتصادي','','جيني مميز','','جيني عائلي']},
   // Saudi apps added at the owner's request. No real fares yet: priced like Jeeny until people log what they paid.
-  {id:'kaiian', n:'كيان', c:'#5b2d8e', r:{b:0, k:1.5,   m:0.15, min:9},  p:['كيان اقتصادي','كيان مميز','كيان عائلي']},
-  {id:'sama',   n:'سما',  c:'#0a84c6', r:{b:0, k:1.5,   m:0.15, min:9},  p:['سما اقتصادي','سما مميز','سما عائلي']}
+  {id:'kaiian', n:'كيان', c:'#5b2d8e', r:{b:0, k:1.5,   m:0.15, min:9},  mu:[[1,0], null, [1.25,0], null, [1.5,0]],
+   p:['كيان اقتصادي','','كيان مميز','','كيان عائلي']},
+  {id:'sama',   n:'سما',  c:'#0a84c6', r:{b:0, k:1.5,   m:0.15, min:9},  mu:[[1,0], null, [1.25,0], null, [1.5,0]],
+   p:['سما اقتصادي','','سما مميز','','سما عائلي']}
 ];
 // Only Uber documents a link that opens a trip with the destination filled in.
 // For the others there is no official link: we copy the destination and open the app's store page
@@ -28,10 +37,11 @@ const STORE = {
   sama:  {ios:'https://apps.apple.com/sa/app/id1605081866', android:'https://play.google.com/store/search?q=SAMA%20rides&c=apps'}
 };
 const PAL = ['#7b61ff','#0099cc','#e0559b','#8a6d3b','#2e7d6b','#c2185b'];
-const CLS = ['عادي','مميز','XL'], MULT = [1,1.3,1.5], SEATS = ['1-4','1-4','1-6'];
+// Classes: 0 standard, 1 priority (faster pickup), 2 comfort, 3 luxury (Black), 4 family (XL).
+const CLS = ['عادي','أولوية','راحة','فاخرة','عائلية'], MULT = [[1,0],[1.2,0],[1.2,0],[1.8,0],[1.5,0]], SEATS = ['1-4','1-4','1-4','1-4','1-6'];
 const SURGE = [1,1.15,1.4], TRAFFIC = ['عادي','زحمة','ذروة'];
 // How long until the car reaches you, in minutes [low, high]. Estimates only, until the user logs real waits.
-const ETA = {0:[3,7], 1:[5,10], 2:[6,12], saver:[6,14]};
+const ETA = {0:[3,7], 1:[2,5], 2:[5,10], 3:[7,14], 4:[6,12], saver:[6,14]};
 const NOM = 'https://nominatim.openstreetmap.org';
 const OSRM = 'https://router.project-osrm.org/route/v1/driving/';
 const ME = 'موقعي الحالي', ONMAP = 'نقطة على الخريطة';
@@ -72,10 +82,10 @@ for (const k of ['custom','recent','off']) if (!Array.isArray(st[k])) st[k] = []
 const save = () => { try { localStorage.setItem('waffer2', JSON.stringify(st)); } catch (e) {} };
 
 let APPS = [];
-const build = () => { APPS = BASE.concat(st.custom.map((x,i) => ({id:x.id, n:esc(x.n), c:PAL[i % PAL.length], r:x.r, mine:1, p:[esc(x.n) + ' عادي', esc(x.n) + ' مميز', esc(x.n) + ' XL']}))); };
+const build = () => { APPS = BASE.concat(st.custom.map((x,i) => ({id:x.id, n:esc(x.n), c:PAL[i % PAL.length], r:x.r, mine:1, p:CLS.map(c => esc(x.n) + ' ' + c)}))); };
 build();
 const rate = a => Object.assign({}, a.r, st.rates[a.id] || {});
-const mult = (c, a) => c ? (st.mult[c] ?? (a && a.mu ? a.mu[c] : MULT[c])) : 1;
+const mult = (c, a) => (a && a.mu ? a.mu[c] : MULT[c]);
 const cal = id => st.cal[id] || {f:1, n:0, w:null, wn:0};
 
 let ui = {from:null, to:null, editing:'to', sort:'cheap', cls:'all', when:null, me:null, route:null, items:[], mapPick:false, saveAs:null};
@@ -353,10 +363,11 @@ function drawResults() {
   for (const a of APPS) {
     if (st.off.includes(a.id)) continue;
     if (ui.cls === 'x' && !a.mine) continue;
-    for (const c of (ui.cls === 'all' || ui.cls === 'x') ? [0,1,2] : [+ui.cls]) {
-      if (st.seats && c !== 2) continue;
+    for (const c of (ui.cls === 'all' || ui.cls === 'x') ? [0,1,2,3,4] : [+ui.cls]) {
+      if (st.seats && c !== 4) continue;
+      const mu = mult(c, a); if (!mu) continue;
       const r = rate(a);
-      const raw = Math.max(r.min, (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mult(c, a));
+      const raw = Math.max(r.min * mu[0], (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mu[0] + mu[1]);
       const k = cal(a.id), p = raw * k.f;
       if (st.maxP && p > st.maxP) continue;
       list.push({a, c, raw, p, w:k.w, name:a.p[c], eta:etaFor(k, ETA[c])});
@@ -424,8 +435,6 @@ function page(name) {
       APPS.map(a => { const r = rate(a); return `<tr><td>${a.n}${a.mine ? ` <button type="button" class="del" data-del="${a.id}" aria-label="احذف ${a.n}">✕</button>` : ''}</td>` +
         ['b','k','m','min'].map(k => `<td><input data-a="${a.id}" data-k="${k}" type="number" inputmode="decimal" step="0.05" min="0" value="${r[k]}" aria-label="${a.n} ${k}"></td>`).join('') + '</tr>'; }).join('') +
       `</tbody></table></div>
-      <label for="m1">المميز أغلى من العادي بـ (مرّة)</label><input id="m1" type="number" inputmode="decimal" step="0.05" min="1" value="${mult(1)}">
-      <label for="m2">XL أغلى من العادي بـ (مرّة)</label><input id="m2" type="number" inputmode="decimal" step="0.05" min="1" value="${mult(2)}">
       <h4>أضف تطبيق</h4>
       <input id="an" list="sug" maxlength="24" placeholder="اسم التطبيق، مثلاً: إن درايف">
       <datalist id="sug"><option value="إن درايف"><option value="ديدي"><option value="كيان"><option value="تو يو"></datalist>
@@ -470,7 +479,7 @@ $('pageB').addEventListener('click', async e => {
 $('pageB').addEventListener('input', e => {
   const el = e.target;
   if (el.dataset.a) { (st.rates[el.dataset.a] ??= {})[el.dataset.k] = Math.max(0, +el.value || 0); save(); drawResults(); }
-  else if (el.id === 'm1' || el.id === 'm2') { const v = +el.value; if (v >= 1) { st.mult[el.id === 'm1' ? 1 : 2] = v; save(); drawResults(); } }
+
 });
 
 // ---------- filters ----------
