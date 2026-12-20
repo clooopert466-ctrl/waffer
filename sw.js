@@ -1,5 +1,5 @@
 // Keeps the app and recently seen map tiles on the phone, so reopening is fast.
-const APP = 'waffer-app-v3', TILES = 'waffer-tiles-v1', MAX_TILES = 600;
+const APP = 'waffer-app-v4', TILES = 'waffer-tiles-v2', MAX_TILES = 600;
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -8,7 +8,7 @@ async function trim() { const c = await caches.open(TILES); const ks = await c.k
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
-  if (u.hostname.endsWith('basemaps.cartocdn.com') || u.hostname === 'tile.openstreetmap.org') {
+  if (u.hostname === 'tile.openstreetmap.org') {
     e.respondWith(caches.open(TILES).then(async c => {
       const hit = await c.match(e.request); if (hit) return hit;
       const r = await fetch(e.request); if (r.ok) { c.put(e.request, r.clone()); trim(); } return r;

@@ -42,17 +42,9 @@ function screen(s) { document.body.className = 's-' + s; setTimeout(() => map.in
 const start = st.lastView || [24.7136, 46.6753, 12];
 const map = L.map('map', {zoomControl:false, attributionControl:true, fadeAnimation:false}).setView([start[0], start[1]], start[2]);
 const TILE_OPTS = {maxZoom:19, keepBuffer:4, updateWhenZooming:false, crossOrigin:true};
-let tiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', Object.assign({
-  subdomains:'abcd',
-  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-}, TILE_OPTS)).addTo(map);
-let tileErrors = 0;
-tiles.on('tileerror', () => {
-  if (++tileErrors !== 8) return;
-  map.removeLayer(tiles);
-  tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', Object.assign({
-    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}, TILE_OPTS)).addTo(map);
-});
+// OpenStreetMap's own tile servers (no key needed). CARTO now requires an API key.
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', Object.assign({
+  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}, TILE_OPTS)).addTo(map);
 map.on('moveend', () => { const c = map.getCenter(); st.lastView = [+c.lat.toFixed(4), +c.lng.toFixed(4), map.getZoom()]; save(); });
 const icon = (cls, chip) => L.divIcon({className:'', html:`<div class="${cls}"></div>${chip ? `<span class="chip">${chip}</span>` : ''}`, iconSize:[18,18], iconAnchor:[9,9]});
 let mFrom = null, mTo = null, mMe = null, line = null;
@@ -281,7 +273,7 @@ function page(name) {
   } else if (name === 'about') {
     h = `<h2>عن وفِّر</h2><p>وفِّر يقارن سعر مشوارك التقريبي بين تطبيقات التوصيل ويرتبها من الأرخص.</p>
       <p>ما يحتاج حساب، وما يربط حساباتك في أي تطبيق، وكل بياناتك محفوظة في جوالك بس. الأسعار تقديرية وتتحسن كل ما سجّلت كم دفعت.</p>
-      <p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط من OpenStreetMap و CARTO.</p>`;
+      <p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط من OpenStreetMap.</p>`;
   }
   $('pageB').innerHTML = h;
   $('page').showModal();
