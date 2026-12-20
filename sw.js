@@ -1,5 +1,5 @@
 // Keeps the app and recently seen map tiles on the phone, so reopening is fast.
-const APP = 'waffer-app-v22', TILES = 'waffer-tiles-v3', MAX_TILES = 600;
+const APP = 'waffer-app-v23', TILES = 'waffer-tiles-v3', MAX_TILES = 600;
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'map-style.json',
   'https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css', 'https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js', 'https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
