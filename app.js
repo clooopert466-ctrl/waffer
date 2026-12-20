@@ -68,6 +68,26 @@ const near = p => { const c = ui.me || {lat:map.getCenter().lat, lon:map.getCent
 const norm = s => s.replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
 // Visit counter (GoatCounter, no cookies, no personal data). Empty = off.
 const GC_CODE = '';
+// Shared prices (Supabase). Fill both to switch it on; the anon key is meant to be public.
+// The database only accepts new reports and hands back medians (see supabase.sql).
+const SB_URL = '', SB_KEY = '';
+const sbH = () => ({apikey:SB_KEY, Authorization:'Bearer ' + SB_KEY});
+let CROWD = {};
+try { const c = JSON.parse(localStorage.getItem('waffer-crowd') || 'null'); if (c) CROWD = c.f || {}; } catch (e) {}
+async function loadCrowd() {
+  if (!SB_URL) return;
+  try {
+    const c = JSON.parse(localStorage.getItem('waffer-crowd') || 'null');
+    if (c && Date.now() - c.at < 3 * 3600e3) return;
+    const rows = await (await fetch(`${SB_URL}/rest/v1/fare_factors?select=app,product,t,f,n`, {headers:sbH()})).json();
+    if (!Array.isArray(rows)) return;
+    const f = {}; for (const r of rows) f[`${r.app}|${r.product}|${r.t ?? ''}`] = Math.min(2.5, Math.max(0.4, r.f));
+    CROWD = f; localStorage.setItem('waffer-crowd', JSON.stringify({at:Date.now(), f}));
+    if (ui.route) drawResults();
+  } catch (e) {}
+}
+// Correction from everyone's reports: this traffic level first, then any time.
+const crowdF = (id, name, t) => CROWD[`${id}|${name}|${t}`] || CROWD[`${id}|${name}|`] || 1;
 if (GC_CODE) { const s = document.createElement('script'); s.async = true; s.src = 'https://gc.zgo.at/count.js'; s.dataset.goatcounter = `https://${GC_CODE}.goatcounter.com/count`; document.head.appendChild(s); }
 
 const $ = i => document.getElementById(i);
@@ -368,11 +388,11 @@ function drawResults() {
       const mu = mult(c, a); if (!mu) continue;
       const r = rate(a);
       const raw = Math.max(r.min * mu[0], (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mu[0] + mu[1]);
-      const k = cal(a.id), p = raw * k.f;
+      const k = cal(a.id), p = raw * k.f * crowdF(a.id, a.p[c], t);
       if (st.maxP && p > st.maxP) continue;
       list.push({a, c, raw, p, w:k.w, name:a.p[c], eta:etaFor(k, ETA[c])});
       if (c === 0 && a.sv) for (const [svName, svF] of a.sv) {
-        const sp = Math.max(r.min * svF, raw * svF) * k.f;
+        const sp = Math.max(r.min * svF, raw * svF) * k.f * crowdF(a.id, svName, t);
         if (!(st.maxP && sp > st.maxP)) list.push({a, c, raw:raw * svF, p:sp, w:k.w, name:svName, saver:1, eta:etaFor(k, ETA.saver, 1.8)});
       }
     }
@@ -425,7 +445,7 @@ function page(name) {
       </div>`;
   } else if (name === 'about') {
     h = `<h2>عن وفِّر</h2><p>وفِّر يقارن سعر مشوارك التقريبي بين تطبيقات التوصيل ويرتبها من الأرخص.</p>
-      <p>ما يحتاج حساب، وما يربط حساباتك في أي تطبيق، وكل بياناتك محفوظة في جوالك بس. الأسعار تقديرية وتتحسن كل ما سجّلت كم دفعت.</p>
+      <p>ما يحتاج حساب، وما يربط حساباتك في أي تطبيق، وكل بياناتك محفوظة في جوالك بس. الأسعار تقديرية، وتتحسن من الأسعار اللي يرسلها المستخدمين.</p><p>لما ترسل سعر، نرسل اسم التطبيق والفئة والمسافة ومدة المشوار والساعة والسعر بس. ما نرسل موقعك ولا أي شي يعرّف عنك.</p>
       <p>${GC_CODE ? 'نحسب عدد مرات فتح التطبيق بس، بدون كوكيز وبدون أي بيانات شخصية (GoatCounter).' : ''}</p><p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط من OpenFreeMap وبيانات OpenStreetMap، والبحث من Photon (komoot) و Nominatim.</p><p>أوقات وصول السيارة تقديرية.</p>`;
   }
   $('pageB').innerHTML = h;
@@ -520,7 +540,37 @@ $('res').addEventListener('click', e => {
   $$('#res button[data-i]').forEach(x => x.setAttribute('aria-pressed', x === b));
   updBook(); chips();
 });
-$('bookGo').addEventListener('click', () => copyDest(ui.list[ui.sel]));
+$('bookGo').addEventListener('click', () => {
+  const x = ui.list[ui.sel]; copyDest(x);
+  // remember what was opened, so we can ask for the app's price when the person comes back
+  if (SB_URL && x && !x.a.mine && ui.route) {
+    const now = ui.when || new Date();
+    ui.ask = {app:x.a.id, product:x.name, cls:x.c, km:+ui.route.km.toFixed(2), mins:+ui.route.mins.toFixed(1),
+      hour:now.getHours(), dow:now.getDay(), t:trafficAt(now), est:+x.raw.toFixed(2), shown:Math.round(x.p), n:x.a.n, at:Date.now()};
+  }
+});
+function askPrice() {
+  const q = ui.ask; if (!q || document.hidden || Date.now() - q.at < 4000 || Date.now() - q.at > 3 * 3600e3) return;
+  ui.ask = null;
+  $('askH').textContent = `كم السعر اللي طلع لك في ${q.n}؟`;
+  $('askS').textContent = `${q.product}. وفِّر قدّر ${q.shown} ريال.`;
+  $('askP').value = ''; $('askD').dataset.q = JSON.stringify(q); $('askD').showModal();
+  setTimeout(() => $('askP').focus(), 100);
+}
+document.addEventListener('visibilitychange', askPrice);
+addEventListener('focus', askPrice);
+$('askD').addEventListener('close', async () => {
+  if ($('askD').returnValue !== 'send') return;
+  const q = JSON.parse($('askD').dataset.q || 'null'), v = +$('askP').value;
+  if (!q || !(v > 0)) return;
+  if (v < q.est * 0.4 || v > q.est * 2.5) { toast('السعر بعيد جداً عن التقدير، تأكد منه'); return; }
+  const {n, shown, at, ...row} = q; row.paid = v;
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/fares`, {method:'POST', headers:Object.assign({'Content-Type':'application/json', Prefer:'return=minimal'}, sbH()), body:JSON.stringify(row)});
+    toast(r.ok ? 'وصل، شكراً. يساعد الكل يشوفون أسعار أدق' : 'ما وصل، جرّب بعدين');
+  } catch (e) { toast('ما وصل، تأكد من النت'); }
+});
+loadCrowd();
 $('cancel').addEventListener('click', e => { e.preventDefault(); $('q').value = ''; $('q').blur(); ui.saveAs = null; ui.mapPick = false; screen(ui.route ? 'route' : 'home'); drawSugg(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('s-search')) { $('q').blur(); ui.saveAs = null; screen(ui.route ? 'route' : 'home'); } });
 

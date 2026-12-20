@@ -83,6 +83,15 @@
  <button type="button" data-go="close" class="ghost">إغلاق</button>
 </dialog>
 
+<dialog id="askD" class="ask">
+ <form method="dialog">
+  <h3 id="askH"></h3>
+  <p id="askS" class="sub"></p>
+  <input id="askP" type="number" inputmode="decimal" min="1" step="0.01" placeholder="السعر بالريال" aria-label="السعر بالريال">
+  <div class="row"><button value="send" class="pri">إرسال</button><button value="skip" class="ghost">تخطي</button></div>
+ </form>
+</dialog>
+
 <dialog id="schedD">
  <form method="dialog">
   <h3>جدولة مشوار</h3>

@@ -137,3 +137,7 @@ body.s-search .cancel{display:block}
 @keyframes sk{from{background-position:100% 0}to{background-position:0 0}}
 @media(prefers-reduced-motion:reduce){.sk{animation:none}}
 .nomk{width:0;height:0}
+
+/* one-question sheet after opening an app: slides up from the bottom like Obi's sheets */
+dialog.ask{margin:auto auto 0;width:100%;max-width:640px;border-radius:22px 22px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 16px)}
+dialog.ask input{margin-top:10px;font-size:20px;font-weight:700;text-align:center;background:var(--card);border:0}
