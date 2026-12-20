@@ -22,79 +22,105 @@
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="s-home">
 <div id="map" aria-label="الخريطة"></div>
 
-<form id="top" class="top" autocomplete="off">
- <div class="fields">
-  <div class="f"><span class="pin from" aria-hidden="true"></span><input id="from" placeholder="موقعي الحالي" aria-label="من"></div>
-  <div class="f"><span class="pin to" aria-hidden="true"></span><input id="to" placeholder="وين تبي تروح؟" aria-label="إلى"></div>
+<button type="button" id="menuB" class="fl menuB" aria-label="القائمة">☰</button>
+<button type="button" id="locate" class="fl locB" aria-label="موقعي">◎</button>
+
+<div id="rcard" class="rcard">
+ <button type="button" id="back" class="ic" aria-label="رجوع">›</button>
+ <div class="rows">
+  <button type="button" id="fromRow" class="prow"><span class="pin from" aria-hidden="true"></span><span id="fromT">موقعي الحالي</span></button>
+  <button type="button" id="toRow" class="prow"><span class="pin to" aria-hidden="true"></span><span id="toT"></span></button>
  </div>
  <button type="button" id="swap" class="ic" aria-label="بدّل من وإلى">⇅</button>
  <div class="when">
-  <button type="button" id="now" aria-pressed="true">اطلب الحين</button>
-  <button type="button" id="sched" aria-pressed="false">جدولة</button>
-  <input id="at" type="datetime-local" class="hide" aria-label="وقت المشوار">
+  <button type="button" class="now" aria-pressed="true">اطلب الحين</button>
+  <button type="button" class="sched" aria-pressed="false">جدولة</button>
  </div>
-</form>
-
-<button type="button" id="locate" class="ic fab" aria-label="موقعي">◎</button>
+</div>
 
 <section id="sheet" class="sheet">
  <div class="grab" aria-hidden="true"></div>
- <div id="pick">
-  <h2 id="pickh">اقتراحات</h2>
-  <ul id="sugg" class="list"></ul>
-  <button type="button" id="onmap" class="ghost">حدد على الخريطة</button>
+ <div id="home">
+  <label class="search"><span aria-hidden="true">⌕</span><input id="q" placeholder="وين تبي تروح؟" aria-label="وين تبي تروح؟" autocomplete="off" enterkeyhint="search"><button type="button" id="cancel" class="cancel">إلغاء</button></label>
+  <div class="when">
+   <button type="button" class="now" aria-pressed="true">اطلب الحين</button>
+   <button type="button" class="sched" aria-pressed="false">جدولة</button>
+  </div>
+  <h2 id="listh">اقتراحات</h2>
+  <ul id="list" class="list"></ul>
  </div>
- <div id="out" class="hide">
+ <div id="out">
   <div class="sorts">
-   <button type="button" data-s="cheap" aria-pressed="true">الأرخص</button>
-   <button type="button" data-s="fast" aria-pressed="false">الأسرع</button>
-   <button type="button" id="gear" class="ic" aria-label="الإعدادات">⚙</button>
+   <button type="button" data-s="cheap" aria-pressed="true">◔ الأرخص</button>
+   <button type="button" data-s="fast" aria-pressed="false">◷ الأسرع</button>
+   <button type="button" id="filtB">☰ فلاتر <span id="fcount" class="cnt hide"></span></button>
   </div>
   <div class="cls" id="cls">
    <button type="button" data-c="all" aria-pressed="true">الكل</button>
    <button type="button" data-c="0" aria-pressed="false">عادي</button>
    <button type="button" data-c="1" aria-pressed="false">مميز</button>
    <button type="button" data-c="2" aria-pressed="false">XL</button>
+   <button type="button" data-c="x" aria-pressed="false">أخرى</button>
   </div>
   <p id="trip" class="trip"></p>
   <ul id="res" class="res"></ul>
-  <p class="note">الأسعار تقريبية، والسعر النهائي داخل التطبيق. بعد المشوار اضغط على التطبيق واكتب كم دفعت وكم انتظرت، ويصير وفِّر أدق. وفِّر غير تابع لأي تطبيق توصيل.</p>
+  <p class="note">الأسعار تقريبية، والسعر النهائي داخل التطبيق. اضغط على أي خيار وسجّل كم دفعت وكم انتظرت، ويصير وفِّر أدق. وفِّر غير تابع لأي تطبيق توصيل.</p>
  </div>
 </section>
 
-<dialog id="paidd">
- <form method="dialog" id="paidf">
-  <h3 id="paidh">كم دفعت؟</h3>
-  <label for="paid">المبلغ (ريال)</label>
-  <input id="paid" type="number" inputmode="decimal" min="1">
-  <label for="wait">كم انتظرت الكابتن؟ (دقيقة)</label>
-  <input id="wait" type="number" inputmode="numeric" min="0">
-  <div class="row"><button value="ok" class="pri">حفظ</button><button value="cancel" class="ghost">إلغاء</button></div>
+<dialog id="menu" class="side">
+ <div class="mhead"><img src="icon-180.png" alt="" width="44" height="44"><b>وفِّر</b></div>
+ <button type="button" data-go="places">البيت والعمل</button>
+ <button type="button" data-go="rates">تسعيرة التطبيقات</button>
+ <button type="button" data-go="invite">ادعُ أصدقاءك</button>
+ <button type="button" data-go="about">عن وفِّر</button>
+ <button type="button" data-go="close" class="ghost">إغلاق</button>
+</dialog>
+
+<dialog id="schedD">
+ <form method="dialog">
+  <h3>جدولة مشوار</h3>
+  <p class="sub">بتوقيتك المحلي</p>
+  <input id="at" type="datetime-local" aria-label="وقت المشوار">
+  <p class="sub">وفِّر يقدّر الزحمة حسب الوقت اللي تختاره.</p>
+  <div class="row"><button value="ok" class="pri">تم</button><button value="cancel" class="ghost">إلغاء</button></div>
  </form>
 </dialog>
 
-<dialog id="setd">
- <form method="dialog" id="setf">
-  <h3>تسعيرة التطبيقات (ريال)</h3>
-  <div class="scroll"><table><thead><tr><th>التطبيق</th><th>فتحة</th><th>كيلو</th><th>دقيقة</th><th>أقل</th></tr></thead><tbody id="rates"></tbody></table></div>
-  <label for="m1">المميز أغلى من العادي بـ (مرّة)</label><input id="m1" type="number" inputmode="decimal" step="0.05" min="1">
-  <label for="m2">XL أغلى من العادي بـ (مرّة)</label><input id="m2" type="number" inputmode="decimal" step="0.05" min="1">
-  <h3>أضف تطبيق</h3>
-  <input id="an" list="sug" maxlength="24" placeholder="اسم التطبيق، مثلاً: إن درايف">
-  <datalist id="sug"><option value="إن درايف"><option value="ديدي"><option value="كيان"><option value="تو يو"></datalist>
-  <div class="four">
-   <input id="ab" type="number" inputmode="decimal" step="0.05" value="5" aria-label="فتحة">
-   <input id="ak" type="number" inputmode="decimal" step="0.05" value="1.45" aria-label="كيلو">
-   <input id="am" type="number" inputmode="decimal" step="0.05" value="0.3" aria-label="دقيقة">
-   <input id="amin" type="number" inputmode="decimal" step="0.5" value="9" aria-label="أقل سعر">
-  </div>
-  <button type="button" id="add" class="pri">أضف</button>
-  <div class="row"><button type="button" id="reset" class="ghost">رجّع الافتراضي</button><button type="button" id="recal" class="ghost">امسح التصحيحات</button></div>
-  <p class="note">التسعيرة الافتراضية تقديرية تقريباً، مو من الشركات. بياناتك كلها محفوظة في جوالك بس.</p>
-  <button value="close" class="pri">تم</button>
+<dialog id="filtD">
+ <form method="dialog">
+  <h3>فلاتر</h3>
+  <h4>التطبيقات</h4>
+  <div id="appT" class="toggles"></div>
+  <h4>أعلى سعر (ريال)</h4>
+  <input id="maxP" type="number" inputmode="decimal" min="0" placeholder="بدون حد">
+  <h4>عدد الركاب</h4>
+  <div class="seg" id="seats"><button type="button" data-n="0" aria-pressed="true">أي عدد</button><button type="button" data-n="5" aria-pressed="false">5 وأكثر</button></div>
+  <div class="row"><button value="ok" class="pri">تطبيق</button><button type="button" id="fclear" class="ghost">مسح</button></div>
+ </form>
+</dialog>
+
+<dialog id="rideD">
+ <form method="dialog" id="rideF">
+  <h3 id="rideH"></h3>
+  <p id="rideS" class="sub"></p>
+  <a id="rideOpen" class="pri big" target="_blank" rel="noopener">افتح التطبيق</a>
+  <h4>بعد المشوار</h4>
+  <label for="paid">كم دفعت؟ (ريال)</label>
+  <input id="paid" type="number" inputmode="decimal" min="1">
+  <label for="wait">كم انتظرت الكابتن؟ (دقيقة)</label>
+  <input id="wait" type="number" inputmode="numeric" min="0">
+  <div class="row"><button value="ok" class="pri">حفظ</button><button value="cancel" class="ghost">إغلاق</button></div>
+ </form>
+</dialog>
+
+<dialog id="page" class="pageD">
+ <form method="dialog">
+  <button value="close" class="backL">› رجوع</button>
+  <div id="pageB"></div>
  </form>
 </dialog>
 

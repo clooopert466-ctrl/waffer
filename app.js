@@ -1,43 +1,47 @@
 // وفِّر: مقارنة أسعار المشاوير التقريبية. كل البيانات تبقى في جهاز المستخدم.
 {
+// Each app has three products (class 0 = standard, 1 = premium, 2 = XL). Rates are estimates.
 const BASE = [
-  {id:'uber',   n:'أوبر', c:'#111111', r:{b:5, k:1.55, m:0.3,  min:10}},
-  {id:'careem', n:'كريم', c:'#2fb35b', r:{b:6, k:1.5,  m:0.35, min:10}},
-  {id:'bolt',   n:'بولت', c:'#1a9e63', r:{b:4, k:1.4,  m:0.25, min:8}},
-  {id:'jeeny',  n:'جيني', c:'#f5a300', r:{b:5, k:1.45, m:0.3,  min:9}}
+  {id:'uber',   n:'أوبر', c:'#111111', r:{b:5, k:1.55, m:0.3,  min:10}, p:['UberX','Uber Comfort','UberXL']},
+  {id:'careem', n:'كريم', c:'#2fb35b', r:{b:6, k:1.5,  m:0.35, min:10}, p:['كريم Go','كريم Business','كريم Max']},
+  {id:'bolt',   n:'بولت', c:'#1a9e63', r:{b:4, k:1.4,  m:0.25, min:8},  p:['Bolt','Bolt Comfort','Bolt XL']},
+  {id:'jeeny',  n:'جيني', c:'#f5a300', r:{b:5, k:1.45, m:0.3,  min:9},  p:['جيني اقتصادي','جيني مميز','جيني عائلي']}
 ];
 const LINKS = {careem:'https://www.careem.com/', bolt:'https://bolt.eu/', jeeny:'https://www.jeeny.me/'};
 const PAL = ['#7b61ff','#0099cc','#e0559b','#8a6d3b','#2e7d6b','#c2185b'];
-const CLS = ['عادي','مميز','XL'], MULT = [1,1.3,1.5];
+const CLS = ['عادي','مميز','XL'], MULT = [1,1.3,1.5], SEATS = ['1-4','1-4','1-6'];
 const SURGE = [1,1.15,1.4], TRAFFIC = ['عادي','زحمة','ذروة'];
 const NOM = 'https://nominatim.openstreetmap.org';
 const OSRM = 'https://router.project-osrm.org/route/v1/driving/';
+const ME = 'موقعي الحالي', ONMAP = 'نقطة على الخريطة';
 
 const $ = i => document.getElementById(i);
+const $$ = s => document.querySelectorAll(s);
 const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
-// ---------- state ----------
-let st = {rates:{}, mult:{}, cal:{}, custom:[], recent:[], home:null, work:null};
+// ---------- saved state (same key as the first version, so nothing is lost) ----------
+let st = {rates:{}, mult:{}, cal:{}, custom:[], recent:[], home:null, work:null, off:[], maxP:null, seats:0};
 try { Object.assign(st, JSON.parse(localStorage.getItem('waffer2') || '{}')); } catch (e) {}
 for (const k of ['rates','mult','cal']) if (!st[k] || typeof st[k] !== 'object') st[k] = {};
-for (const k of ['custom','recent']) if (!Array.isArray(st[k])) st[k] = [];
+for (const k of ['custom','recent','off']) if (!Array.isArray(st[k])) st[k] = [];
 const save = () => { try { localStorage.setItem('waffer2', JSON.stringify(st)); } catch (e) {} };
 
 let APPS = [];
-const build = () => { APPS = BASE.concat(st.custom.map((x,i) => ({id:x.id, n:esc(x.n), c:PAL[i % PAL.length], r:x.r, mine:1}))); };
+const build = () => { APPS = BASE.concat(st.custom.map((x,i) => ({id:x.id, n:esc(x.n), c:PAL[i % PAL.length], r:x.r, mine:1, p:[esc(x.n) + ' عادي', esc(x.n) + ' مميز', esc(x.n) + ' XL']}))); };
 build();
 const rate = a => Object.assign({}, a.r, st.rates[a.id] || {});
 const mult = c => c ? (st.mult[c] ?? MULT[c]) : 1;
 const cal = id => st.cal[id] || {f:1, n:0, w:null, wn:0};
 
-let ui = {from:null, to:null, active:'to', sort:'cheap', cls:'all', when:null, me:null, route:null, last:{}, picking:false};
+let ui = {from:null, to:null, editing:'to', sort:'cheap', cls:'all', when:null, me:null, route:null, items:[], mapPick:false, saveAs:null};
+
+// ---------- screens: home → search → route ----------
+function screen(s) { document.body.className = 's-' + s; setTimeout(() => map.invalidateSize(), 260); }
 
 // ---------- map ----------
-// start where the user was last time, so the map doesn't load Riyadh first and then jump
 const start = st.lastView || [24.7136, 46.6753, 12];
 const map = L.map('map', {zoomControl:false, attributionControl:true, fadeAnimation:false}).setView([start[0], start[1]], start[2]);
-// CARTO's CDN serves OpenStreetMap tiles faster than tile.openstreetmap.org; fall back to OSM if it fails
-const TILE_OPTS = {maxZoom:19, keepBuffer:4, updateWhenZooming:false, detectRetina:false, crossOrigin:true};
+const TILE_OPTS = {maxZoom:19, keepBuffer:4, updateWhenZooming:false, crossOrigin:true};
 let tiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', Object.assign({
   subdomains:'abcd',
   attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
@@ -50,7 +54,7 @@ tiles.on('tileerror', () => {
     attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}, TILE_OPTS)).addTo(map);
 });
 map.on('moveend', () => { const c = map.getCenter(); st.lastView = [+c.lat.toFixed(4), +c.lng.toFixed(4), map.getZoom()]; save(); });
-const icon = cls => L.divIcon({className:'', html:`<div class="${cls}"></div>`, iconSize:[18,18], iconAnchor:[9,9]});
+const icon = (cls, chip) => L.divIcon({className:'', html:`<div class="${cls}"></div>${chip ? `<span class="chip">${chip}</span>` : ''}`, iconSize:[18,18], iconAnchor:[9,9]});
 let mFrom = null, mTo = null, mMe = null, line = null;
 
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2600); }
@@ -59,60 +63,83 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add(
 function locate(center) {
   if (!navigator.geolocation) { toast('جهازك ما يدعم تحديد الموقع'); return; }
   navigator.geolocation.getCurrentPosition(p => {
-    ui.me = {name:'موقعي الحالي', lat:p.coords.latitude, lon:p.coords.longitude};
+    ui.me = {name:ME, lat:p.coords.latitude, lon:p.coords.longitude};
     if (mMe) mMe.setLatLng([ui.me.lat, ui.me.lon]); else mMe = L.marker([ui.me.lat, ui.me.lon], {icon:icon('me'), interactive:false}).addTo(map);
-    if (!ui.from || ui.from.name === 'موقعي الحالي') { ui.from = ui.me; $('from').value = ''; }
-    if (center) map.setView([ui.me.lat, ui.me.lon], 15);
-    update();
-  }, () => toast('ما قدرت أحدد موقعك. اسمح بالموقع أو اكتب من وين'), {enableHighAccuracy:true, timeout:10000});
+    if (!ui.from || ui.from.name === ME) ui.from = ui.me;
+    if (center && !ui.to) map.setView([ui.me.lat, ui.me.lon], 15);
+    if (ui.to) route();
+  }, () => toast('ما قدرت أحدد موقعك. اسمح بالموقع أو اختر من وين'), {enableHighAccuracy:true, timeout:10000});
 }
 
-// ---------- search (Nominatim: at most one request a second, only after typing stops) ----------
+// ---------- search (Nominatim: one request a second at most, only after typing stops) ----------
 let qTimer = null, lastQ = 0;
 function search(q) {
   clearTimeout(qTimer);
   if (q.trim().length < 2) { drawSugg(); return; }
   qTimer = setTimeout(async () => {
-    const wait = Math.max(0, 1100 - (Date.now() - lastQ));
-    await new Promise(r => setTimeout(r, wait));
+    await new Promise(r => setTimeout(r, Math.max(0, 1100 - (Date.now() - lastQ))));
     lastQ = Date.now();
-    const c = map.getCenter();
-    const url = `${NOM}/search?format=jsonv2&limit=8&countrycodes=sa&accept-language=ar&q=${encodeURIComponent(q)}` +
-      `&viewbox=${c.lng-0.6},${c.lat+0.6},${c.lng+0.6},${c.lat-0.6}`;
+    const c = ui.me || map.getCenter(), lat = c.lat, lon = c.lon ?? c.lng;
+    const url = `${NOM}/search?format=jsonv2&limit=10&countrycodes=sa&accept-language=ar&q=${encodeURIComponent(q)}` +
+      `&viewbox=${lon-0.6},${lat+0.6},${lon+0.6},${lat-0.6}`;
     try {
-      const r = await fetch(url); const d = await r.json();
-      drawList(d.map(x => ({name:x.name || x.display_name.split('،')[0].split(',')[0], sub:x.display_name, lat:+x.lat, lon:+x.lon})), 'نتائج البحث');
+      const d = await (await fetch(url)).json();
+      drawList(d.map(x => ({name:x.name || x.display_name.split(/[،,]/)[0], sub:x.display_name, lat:+x.lat, lon:+x.lon, ic:'📍'})), 'نتائج البحث', true);
     } catch (e) { toast('البحث ما اشتغل، تأكد من النت'); }
-  }, 900);
+  }, 800);
 }
 
-function drawList(items, title) {
-  $('pick').classList.remove('hide'); $('out').classList.add('hide');
-  $('pickh').textContent = title;
+function drawList(items, title, withMap) {
   ui.items = items;
-  $('sugg').innerHTML = items.length ? items.map((x,i) =>
-    `<li><button type="button" data-i="${i}"><span>${esc(x.name)}</span>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</button></li>`).join('')
-    : '<li class="sub">ما فيه نتائج</li>';
+  $('listh').textContent = title;
+  const rows = items.map((x,i) => `<li><button type="button" data-i="${i}"><span class="lic">${x.ic || '🕘'}</span><span class="lt"><b>${esc(x.name)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></button></li>`);
+  if (withMap) rows.push(`<li><button type="button" data-map="1"><span class="lic">🗺</span><span class="lt"><b>حدد على الخريطة</b></span></button></li>`);
+  $('list').innerHTML = rows.join('') || '<li class="sub">ما فيه نتائج</li>';
 }
 
 function drawSugg() {
-  const items = [];
-  if (st.home) items.push(Object.assign({}, st.home, {sub:'البيت'}));
-  if (st.work) items.push(Object.assign({}, st.work, {sub:'العمل'}));
-  st.recent.slice(0,6).forEach(x => items.push(Object.assign({}, x, {sub:x.sub || 'بحثت عنه قبل'})));
-  drawList(items, items.length ? 'اقتراحات' : 'اكتب وين تبي تروح فوق');
+  const items = [
+    st.home ? Object.assign({}, st.home, {name:'البيت', sub:st.home.addr || '', ic:'🏠'}) : {name:'البيت', sub:'اضغط عشان تحفظه', ic:'🏠', set:'home'},
+    st.work ? Object.assign({}, st.work, {name:'العمل', sub:st.work.addr || '', ic:'💼'}) : {name:'العمل', sub:'اضغط عشان تحفظه', ic:'💼', set:'work'}
+  ];
+  if (ui.editing === 'from' && ui.me) items.unshift(Object.assign({}, ui.me, {sub:'', ic:'◎'}));
+  st.recent.slice(0, 6).forEach(x => items.push(Object.assign({}, x, {ic:'🕘'})));
+  drawList(items, ui.saveAs ? (ui.saveAs === 'home' ? 'ابحث عن عنوان البيت' : 'ابحث عن عنوان العمل') : (ui.editing === 'from' ? 'من وين؟' : 'اقتراحات'), true);
 }
 
-function setPoint(which, p) {
+function pick(p) {
+  if (p.set) { ui.saveAs = p.set; $('q').value = ''; $('q').placeholder = p.set === 'home' ? 'عنوان البيت' : 'عنوان العمل'; $('q').focus(); drawSugg(); return; }
   const pt = {name:p.name, lat:p.lat, lon:p.lon};
-  ui[which] = pt;
-  $(which).value = p.name === 'موقعي الحالي' ? '' : p.name;
-  if (p.name !== 'موقعي الحالي' && p.name !== 'نقطة على الخريطة') {
+  if (ui.saveAs) {
+    st[ui.saveAs] = {name:ui.saveAs === 'home' ? 'البيت' : 'العمل', addr:p.name, lat:p.lat, lon:p.lon}; save();
+    toast(ui.saveAs === 'home' ? 'انحفظ البيت' : 'انحفظ العمل');
+    ui.saveAs = null; $('q').placeholder = 'وين تبي تروح؟'; $('q').value = ''; drawSugg(); return;
+  }
+  if (p.name !== ME && p.name !== ONMAP && p.ic !== '🏠' && p.ic !== '💼') {
     st.recent = [Object.assign({}, pt, {sub:p.sub || ''})].concat(st.recent.filter(x => x.name !== pt.name)).slice(0, 8);
     save();
   }
-  if (which === 'from' && !ui.to) { ui.active = 'to'; $('to').focus(); }
-  update();
+  ui[ui.editing] = pt;
+  if (!ui.from) ui.from = ui.me;
+  $('q').value = ''; $('q').blur();
+  if (!ui.from) { ui.editing = 'from'; toast('اختر من وين'); openSearch('from'); return; }
+  route();
+}
+
+function openSearch(which) {
+  ui.editing = which;
+  screen('search');
+  $('q').placeholder = which === 'from' ? 'من وين؟' : 'وين تبي تروح؟';
+  drawSugg();
+  setTimeout(() => $('q').focus(), 50);
+}
+function goHome() {
+  ui.to = null; ui.route = null; ui.editing = 'to'; ui.saveAs = null;
+  if (ui.me) ui.from = ui.me;
+  for (const m of [mFrom, mTo, line]) if (m) map.removeLayer(m);
+  mFrom = mTo = line = null;
+  $('q').value = ''; $('q').placeholder = 'وين تبي تروح؟';
+  screen('home'); drawSugg();
 }
 
 // ---------- route ----------
@@ -127,163 +154,225 @@ function trafficAt(dt) {
   if ((h >= 12 && h < 15) || (h >= 19 && h < 23)) return 1;
   return 0;
 }
+const hm = d => d.toLocaleTimeString('ar-SA', {hour:'numeric', minute:'2-digit'});
 
 let routeSeq = 0;
-async function update() {
-  const a = ui.from, b = ui.to;
-  if (mFrom) { map.removeLayer(mFrom); mFrom = null; }
-  if (mTo) { map.removeLayer(mTo); mTo = null; }
-  if (a && a.name !== 'موقعي الحالي') mFrom = L.marker([a.lat, a.lon], {icon:icon('mk')}).addTo(map);
-  if (b) mTo = L.marker([b.lat, b.lon], {icon:icon('mk to')}).addTo(map);
-  if (!a || !b) { if (line) { map.removeLayer(line); line = null; } if (!ui.picking) drawSugg(); return; }
+async function route() {
+  const a = ui.from, b = ui.to; if (!a || !b) return;
+  screen('route');
+  $('fromT').textContent = a.name; $('toT').textContent = b.name;
   const seq = ++routeSeq;
   let km = hav(a, b) * 1.35, mins = km / 35 * 60, geo = null, real = false;
   try {
-    const r = await fetch(`${OSRM}${a.lon},${a.lat};${b.lon},${b.lat}?overview=simplified&geometries=geojson`);
-    const d = await r.json();
+    const d = await (await fetch(`${OSRM}${a.lon},${a.lat};${b.lon},${b.lat}?overview=simplified&geometries=geojson`)).json();
     if (d.routes && d.routes[0]) { km = d.routes[0].distance / 1000; mins = d.routes[0].duration / 60; geo = d.routes[0].geometry; real = true; }
   } catch (e) {}
   if (seq !== routeSeq) return;
-  if (line) map.removeLayer(line);
-  line = geo ? L.geoJSON(geo, {style:{color:'#d93425', weight:5}}).addTo(map)
-             : L.polyline([[a.lat, a.lon], [b.lat, b.lon]], {color:'#d93425', weight:4, dashArray:'6 8'}).addTo(map);
-  map.fitBounds(line.getBounds(), {paddingTopLeft:[30, 200], paddingBottomRight:[30, window.innerHeight * 0.48]});
-  ui.route = {km, mins, real};
+  ui.route = {km, mins, real, geo};
+  drawMap();
   drawResults();
+}
+function drawMap() {
+  const a = ui.from, b = ui.to, R = ui.route; if (!a || !b || !R) return;
+  for (const m of [mFrom, mTo, line]) if (m) map.removeLayer(m);
+  const t = trafficAt(ui.when || new Date()), mins = R.mins * [1, 1.25, 1.6][t];
+  const arrive = new Date((ui.when || new Date()).getTime() + mins * 6e4);
+  mFrom = a.name === ME ? null : L.marker([a.lat, a.lon], {icon:icon('mk')}).addTo(map);
+  mTo = L.marker([b.lat, b.lon], {icon:icon('mk to', hm(arrive))}).addTo(map);
+  line = R.geo ? L.geoJSON(R.geo, {style:{color:'#d93425', weight:5}}).addTo(map)
+               : L.polyline([[a.lat, a.lon], [b.lat, b.lon]], {color:'#d93425', weight:4, dashArray:'6 8'}).addTo(map);
+  setTimeout(() => map.fitBounds(line.getBounds(), {paddingTopLeft:[40, 190], paddingBottomRight:[40, window.innerHeight * 0.54]}), 280);
 }
 
 // ---------- results ----------
+function filterCount() { return st.off.length + (st.maxP ? 1 : 0) + (st.seats ? 1 : 0); }
 function drawResults() {
   const R = ui.route; if (!R) return;
-  $('pick').classList.add('hide'); $('out').classList.remove('hide');
   const t = trafficAt(ui.when || new Date());
   const mins = R.mins * [1, 1.25, 1.6][t];
-  $('trip').innerHTML = `<b>${R.km.toFixed(1)}</b> كم · <b>${Math.round(mins)}</b> دقيقة تقريباً · الزحمة: <b>${TRAFFIC[t]}</b>` +
+  $('trip').innerHTML = `<b>${R.km.toFixed(1)}</b> كم · <b>${Math.round(mins)}</b> دقيقة · الزحمة <b>${TRAFFIC[t]}</b>` +
     (ui.when ? ` · ${esc(ui.when.toLocaleString('ar-SA', {weekday:'long', hour:'numeric', minute:'2-digit'}))}` : '') +
-    (R.real ? '' : ' · (مسافة تقديرية)');
-  const classes = ui.cls === 'all' ? [0,1,2] : [+ui.cls];
+    (R.real ? '' : ' · مسافة تقديرية');
+  const fc = filterCount(); $('fcount').textContent = fc; $('fcount').classList.toggle('hide', !fc);
   let list = [];
-  for (const a of APPS) for (const c of classes) {
-    const r = rate(a);
-    const raw = Math.max(r.min, (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mult(c));
-    const k = cal(a.id);
-    list.push({a, c, raw, p: raw * k.f, w: k.w});
+  for (const a of APPS) {
+    if (st.off.includes(a.id)) continue;
+    if (ui.cls === 'x' && !a.mine) continue;
+    for (const c of (ui.cls === 'all' || ui.cls === 'x') ? [0,1,2] : [+ui.cls]) {
+      if (st.seats && c !== 2) continue;
+      const r = rate(a);
+      const raw = Math.max(r.min, (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mult(c));
+      const k = cal(a.id), p = raw * k.f;
+      if (st.maxP && p > st.maxP) continue;
+      list.push({a, c, raw, p, w:k.w});
+    }
   }
-  ui.last = {}; list.forEach(x => { if (x.c === 0 || !(x.a.id in ui.last)) ui.last[x.a.id] = x.raw / mult(x.c); });
+  ui.list = list;
   if (ui.sort === 'fast') list.sort((x, y) => (x.w ?? 1e9) - (y.w ?? 1e9) || x.p - y.p);
   else list.sort((x, y) => x.p - y.p);
-  const a = ui.from, b = ui.to;
-  $('res').innerHTML = list.map((x, i) => {
-    let href = LINKS[x.a.id] || '';
-    if (x.a.id === 'uber') href = `https://m.uber.com/ul/?action=setPickup` +
-      (a && a.name !== 'موقعي الحالي' ? `&pickup[latitude]=${a.lat}&pickup[longitude]=${a.lon}` : '&pickup=my_location') +
-      `&dropoff[latitude]=${b.lat}&dropoff[longitude]=${b.lon}`;
-    const lo = Math.round(x.p * 0.92), hi = Math.round(x.p * 1.08);
-    const k = cal(x.a.id);
-    const sub = [CLS[x.c], x.w != null ? `انتظار تقريباً ${Math.round(x.w)} د` : 'الانتظار: ما فيه بيانات', k.n ? `مصحّح من ${k.n} مشوار` : ''].filter(Boolean).join(' · ');
-    return `<li class="${i ? '' : 'best'}">
+  $('res').innerHTML = list.length ? list.map((x, i) => {
+    const wait = x.w != null ? `انتظار ${Math.round(x.w)} د` : 'انتظار غير معروف';
+    return `<li class="${i ? '' : 'best'}"><button type="button" data-i="${i}">
       <span class="av" style="background:${x.a.c}">${x.a.n.charAt(0)}</span>
-      <span class="nm">${x.a.n}${i ? '' : `<span class="tag">${ui.sort === 'fast' ? 'الأسرع' : 'الأرخص'}</span>`}</span>
-      <span class="pr"><bdi dir="ltr">${lo}–${hi}</bdi> <small>ريال</small></span>
-      <span class="sub">${sub}</span>
-      <div class="acts">${href ? `<a href="${href}" target="_blank" rel="noopener">افتح ${x.a.n}</a>` : ''}<button type="button" data-paid="${x.a.id}" data-c="${x.c}">كم دفعت؟</button></div>
-    </li>`;
-  }).join('');
+      <span><span class="nm">${x.a.p[x.c]}${i ? '' : `<span class="tag">${ui.sort === 'fast' ? 'الأسرع' : 'الأرخص'}</span>`}</span>
+      <span class="sub">👤 <bdi dir="ltr">${SEATS[x.c]}</bdi> · ${wait}</span></span>
+      <span class="pr"><bdi dir="ltr">~${Math.round(x.p)}</bdi> <small>ر.س</small></span>
+    </button></li>`;
+  }).join('') : '<li class="sub">ما فيه خيارات بهالفلاتر</li>';
 }
+
+// ---------- ride detail ----------
+let cur = null;
+function openRide(x) {
+  cur = x;
+  const a = ui.from, b = ui.to;
+  let href = LINKS[x.a.id] || '';
+  if (x.a.id === 'uber') href = `https://m.uber.com/ul/?action=setPickup` +
+    (a && a.name !== ME ? `&pickup[latitude]=${a.lat}&pickup[longitude]=${a.lon}` : '&pickup=my_location') +
+    `&dropoff[latitude]=${b.lat}&dropoff[longitude]=${b.lon}`;
+  $('rideH').innerHTML = `${x.a.p[x.c]} · ~${Math.round(x.p)} ر.س`;
+  const k = cal(x.a.id);
+  $('rideS').textContent = `تقريباً بين ${Math.round(x.p * 0.9)} و ${Math.round(x.p * 1.1)} ريال` + (k.n ? ` · مصحّح من ${k.n} مشوار` : ' · ما سجّلت مشاوير لهالتطبيق للحين');
+  $('rideOpen').classList.toggle('hide', !href);
+  if (href) { $('rideOpen').href = href; $('rideOpen').textContent = `افتح ${x.a.n}`; }
+  $('paid').value = ''; $('wait').value = '';
+  $('rideD').showModal();
+}
+$('rideD').addEventListener('close', () => {
+  if ($('rideD').returnValue !== 'ok' || !cur) return;
+  const id = cur.a.id, k = cal(id), v = +$('paid').value, w = $('wait').value === '' ? null : +$('wait').value;
+  if (v > 0 && cur.raw) { const ratio = Math.min(3, Math.max(0.33, v / cur.raw)); k.f = k.n ? k.f * 0.6 + ratio * 0.4 : ratio; k.n++; }
+  if (w != null && w >= 0) { k.w = k.wn ? k.w * 0.6 + w * 0.4 : w; k.wn = (k.wn || 0) + 1; }
+  if (v > 0 || w != null) { st.cal[id] = k; save(); drawResults(); toast('تم، شكراً'); }
+});
+
+// ---------- pages: places, rates, invite, about ----------
+const SITE = location.href.split('#')[0].split('?')[0];
+function page(name) {
+  $('menu').close();
+  let h = '';
+  if (name === 'places') {
+    const row = (k, l) => `<div class="addr"><span><b>${l}</b><br><small class="sub">${st[k] ? esc(st[k].addr || '') : 'ما انحفظ'}</small></span>${st[k] ? `<button type="button" class="ghost" data-clr="${k}">احذف</button>` : `<button type="button" class="ghost" data-set="${k}">حدّد</button>`}</div>`;
+    h = `<h2>البيت والعمل</h2>${row('home', 'البيت')}${row('work', 'العمل')}<p>تقدر بعد تمسح سجل البحث:</p><button type="button" class="ghost" data-clr="recent">امسح سجل البحث</button>`;
+  } else if (name === 'rates') {
+    h = `<h2>تسعيرة التطبيقات</h2><p>بالريال. الافتراضي تقديري تقريباً، مو من الشركات. عدّله على آخر أسعار شفتها.</p>
+      <div class="scroll"><table><thead><tr><th>التطبيق</th><th>فتحة</th><th>كيلو</th><th>دقيقة</th><th>أقل</th></tr></thead><tbody>` +
+      APPS.map(a => { const r = rate(a); return `<tr><td>${a.n}${a.mine ? ` <button type="button" class="del" data-del="${a.id}" aria-label="احذف ${a.n}">✕</button>` : ''}</td>` +
+        ['b','k','m','min'].map(k => `<td><input data-a="${a.id}" data-k="${k}" type="number" inputmode="decimal" step="0.05" min="0" value="${r[k]}" aria-label="${a.n} ${k}"></td>`).join('') + '</tr>'; }).join('') +
+      `</tbody></table></div>
+      <label for="m1">المميز أغلى من العادي بـ (مرّة)</label><input id="m1" type="number" inputmode="decimal" step="0.05" min="1" value="${mult(1)}">
+      <label for="m2">XL أغلى من العادي بـ (مرّة)</label><input id="m2" type="number" inputmode="decimal" step="0.05" min="1" value="${mult(2)}">
+      <h4>أضف تطبيق</h4>
+      <input id="an" list="sug" maxlength="24" placeholder="اسم التطبيق، مثلاً: إن درايف">
+      <datalist id="sug"><option value="إن درايف"><option value="ديدي"><option value="كيان"><option value="تو يو"></datalist>
+      <div class="four"><input id="ab" type="number" inputmode="decimal" step="0.05" value="5" aria-label="فتحة"><input id="ak" type="number" inputmode="decimal" step="0.05" value="1.45" aria-label="كيلو"><input id="am" type="number" inputmode="decimal" step="0.05" value="0.3" aria-label="دقيقة"><input id="amin" type="number" inputmode="decimal" step="0.5" value="9" aria-label="أقل سعر"></div>
+      <button type="button" id="add" class="pri" style="width:100%;margin-top:10px">أضف</button>
+      <div class="row"><button type="button" class="ghost" data-act="reset">رجّع الافتراضي</button><button type="button" class="ghost" data-act="recal">امسح التصحيحات</button></div>`;
+  } else if (name === 'invite') {
+    const msg = encodeURIComponent('جرّب وفِّر، يقارن لك أسعار المشاوير بين تطبيقات التوصيل: ' + SITE);
+    h = `<h2>ادعُ أصدقاءك</h2><p>شارك وفِّر مع أصدقائك عشان يوفّرون في مشاويرهم.</p>
+      <div class="share">
+       <a href="https://wa.me/?text=${msg}" target="_blank" rel="noopener"><i style="background:#25d366">✆</i>واتساب</a>
+       <a href="sms:?&body=${msg}"><i style="background:#34c759">✉</i>رسالة نصية</a>
+       <a href="mailto:?subject=${encodeURIComponent('وفِّر')}&body=${msg}"><i style="background:#ff6b3d">@</i>إيميل</a>
+       <button type="button" data-act="copy"><i style="background:#7b61ff">⧉</i>انسخ الرابط</button>
+       ${navigator.share ? '<button type="button" data-act="share"><i style="background:#141414">⋯</i>المزيد</button>' : ''}
+      </div>`;
+  } else if (name === 'about') {
+    h = `<h2>عن وفِّر</h2><p>وفِّر يقارن سعر مشوارك التقريبي بين تطبيقات التوصيل ويرتبها من الأرخص.</p>
+      <p>ما يحتاج حساب، وما يربط حساباتك في أي تطبيق، وكل بياناتك محفوظة في جوالك بس. الأسعار تقديرية وتتحسن كل ما سجّلت كم دفعت.</p>
+      <p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط من OpenStreetMap و CARTO.</p>`;
+  }
+  $('pageB').innerHTML = h;
+  $('page').showModal();
+}
+$('pageB').addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  const d = t.dataset;
+  if (d.set) { $('page').close(); ui.saveAs = d.set; openSearch('to'); $('q').placeholder = d.set === 'home' ? 'عنوان البيت' : 'عنوان العمل'; drawSugg(); }
+  else if (d.clr) { if (d.clr === 'recent') st.recent = []; else st[d.clr] = null; save(); page(d.clr === 'recent' ? 'places' : 'places'); toast('تم'); }
+  else if (d.del) { st.custom = st.custom.filter(x => x.id !== d.del); st.off = st.off.filter(x => x !== d.del); delete st.rates[d.del]; delete st.cal[d.del]; build(); save(); page('rates'); drawResults(); }
+  else if (d.act === 'reset') { st.rates = {}; st.mult = {}; save(); page('rates'); drawResults(); }
+  else if (d.act === 'recal') { st.cal = {}; save(); drawResults(); toast('انمسحت التصحيحات'); }
+  else if (d.act === 'copy') { try { await navigator.clipboard.writeText(SITE); toast('انسخ الرابط'); } catch (err) { toast(SITE); } }
+  else if (d.act === 'share') { try { await navigator.share({title:'وفِّر', text:'قارن أسعار المشاوير', url:SITE}); } catch (err) {} }
+  else if (t.id === 'add') {
+    const n = $('an').value.trim(); if (!n) return;
+    const g = k => Math.max(0, +$(k).value || 0);
+    st.custom.push({id:'c' + Date.now(), n:n.slice(0, 24), r:{b:g('ab'), k:g('ak'), m:g('am'), min:g('amin')}});
+    build(); save(); page('rates'); drawResults(); toast('انضاف');
+  }
+});
+$('pageB').addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.a) { (st.rates[el.dataset.a] ??= {})[el.dataset.k] = Math.max(0, +el.value || 0); save(); drawResults(); }
+  else if (el.id === 'm1' || el.id === 'm2') { const v = +el.value; if (v >= 1) { st.mult[el.id === 'm1' ? 1 : 2] = v; save(); drawResults(); } }
+});
+
+// ---------- filters ----------
+function drawFilters() {
+  $('appT').innerHTML = APPS.map(a => `<label>${a.n}<input type="checkbox" data-app="${a.id}" ${st.off.includes(a.id) ? '' : 'checked'}></label>`).join('');
+  $('maxP').value = st.maxP || '';
+  $$('#seats button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === (st.seats || 0)));
+}
+$('filtB').addEventListener('click', () => { drawFilters(); $('filtD').showModal(); });
+$$('#seats button').forEach(b => b.addEventListener('click', () => $$('#seats button').forEach(x => x.setAttribute('aria-pressed', x === b))));
+$('fclear').addEventListener('click', () => { st.off = []; st.maxP = null; st.seats = 0; drawFilters(); });
+$('filtD').addEventListener('close', () => {
+  if ($('filtD').returnValue !== 'ok') return;
+  st.off = [...$$('#appT input')].filter(i => !i.checked).map(i => i.dataset.app);
+  st.maxP = +$('maxP').value || null;
+  st.seats = +([...$$('#seats button')].find(b => b.getAttribute('aria-pressed') === 'true')?.dataset.n || 0);
+  save(); drawResults();
+});
+
+// ---------- schedule ----------
+function setWhen(d) {
+  ui.when = d;
+  $$('.now').forEach(b => b.setAttribute('aria-pressed', !d)); $$('.sched').forEach(b => b.setAttribute('aria-pressed', !!d));
+  if (ui.route) { drawMap(); drawResults(); }
+}
+$$('.now').forEach(b => b.addEventListener('click', () => setWhen(null)));
+$$('.sched').forEach(b => b.addEventListener('click', () => {
+  if (!$('at').value) { const d = new Date(Date.now() + 3600e3); d.setMinutes(0, 0, 0); $('at').value = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); }
+  $('schedD').showModal();
+}));
+$('schedD').addEventListener('close', () => { if ($('schedD').returnValue === 'ok' && $('at').value) setWhen(new Date($('at').value)); });
 
 // ---------- events ----------
-$('top').addEventListener('submit', e => e.preventDefault());
-for (const w of ['from', 'to']) {
-  $(w).addEventListener('focus', () => { ui.active = w; ui.picking = true; if (!$(w).value) drawSugg(); });
-  $(w).addEventListener('input', () => { ui.active = w; ui.picking = true; search($(w).value); });
-  $(w).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(qTimer); search($(w).value); } });
-}
-$('sugg').addEventListener('click', e => {
-  const btn = e.target.closest('button[data-i]'); if (!btn) return;
-  const p = ui.items[+btn.dataset.i]; ui.picking = false; $(ui.active).blur();
-  setPoint(ui.active, p);
+$('q').addEventListener('focus', () => { if (!document.body.classList.contains('s-search')) { screen('search'); drawSugg(); } });
+$('q').addEventListener('input', () => search($('q').value));
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(qTimer); lastQ = 0; search($('q').value); } });
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.map) { ui.mapPick = true; screen(ui.route ? 'route' : 'home'); toast(ui.editing === 'from' ? 'اضغط على الخريطة: من وين' : 'اضغط على الخريطة: وين تبي تروح'); return; }
+  pick(ui.items[+b.dataset.i]);
 });
-$('swap').addEventListener('click', () => {
-  if (!ui.to) return;
-  const f = ui.from || ui.me; ui.from = ui.to; ui.to = f;
-  $('from').value = ui.from ? (ui.from.name === 'موقعي الحالي' ? '' : ui.from.name) : '';
-  $('to').value = ui.to ? (ui.to.name === 'موقعي الحالي' ? 'موقعي الحالي' : ui.to.name) : '';
-  update();
-});
+map.on('click', e => { if (!ui.mapPick) return; ui.mapPick = false; pick({name:ONMAP, lat:e.latlng.lat, lon:e.latlng.lng}); });
+$('back').addEventListener('click', goHome);
+$('fromRow').addEventListener('click', () => openSearch('from'));
+$('toRow').addEventListener('click', () => openSearch('to'));
+$('swap').addEventListener('click', () => { if (!ui.from || !ui.to) return; [ui.from, ui.to] = [ui.to, ui.from]; route(); });
 $('locate').addEventListener('click', () => locate(true));
-$('onmap').addEventListener('click', () => { ui.mapPick = true; toast(ui.active === 'from' ? 'اضغط على الخريطة: من وين' : 'اضغط على الخريطة: وين تبي تروح'); });
-map.on('click', e => {
-  if (!ui.mapPick) return; ui.mapPick = false; ui.picking = false;
-  setPoint(ui.active, {name:'نقطة على الخريطة', lat:e.latlng.lat, lon:e.latlng.lng});
+$('menuB').addEventListener('click', () => $('menu').showModal());
+$('menu').addEventListener('click', e => {
+  const go = e.target.closest('[data-go]')?.dataset.go;
+  if (e.target === $('menu') || go === 'close') { $('menu').close(); return; }
+  if (go) page(go);
 });
-map.on('contextmenu', e => { // long press: quick save as home/work
-  const p = {name:'نقطة على الخريطة', lat:e.latlng.lat, lon:e.latlng.lng};
-  if (!st.home) { st.home = Object.assign(p, {name:'البيت'}); save(); toast('حفظته كبيت'); }
-  else if (!st.work) { st.work = Object.assign(p, {name:'العمل'}); save(); toast('حفظته كعمل'); }
-});
-
-function setWhen(sched) {
-  $('now').setAttribute('aria-pressed', !sched); $('sched').setAttribute('aria-pressed', sched);
-  $('at').classList.toggle('hide', !sched);
-  if (sched) {
-    if (!$('at').value) { const d = new Date(Date.now() + 3600e3); d.setMinutes(0); $('at').value = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); }
-    ui.when = new Date($('at').value);
-  } else ui.when = null;
-  drawResults();
-}
-$('now').addEventListener('click', () => setWhen(false));
-$('sched').addEventListener('click', () => setWhen(true));
-$('at').addEventListener('change', () => { ui.when = $('at').value ? new Date($('at').value) : null; drawResults(); });
-
-document.querySelectorAll('.sorts [data-s]').forEach(bt => bt.addEventListener('click', () => {
-  ui.sort = bt.dataset.s; document.querySelectorAll('.sorts [data-s]').forEach(x => x.setAttribute('aria-pressed', x === bt));
+$$('.sorts [data-s]').forEach(b => b.addEventListener('click', () => {
+  ui.sort = b.dataset.s; $$('.sorts [data-s]').forEach(x => x.setAttribute('aria-pressed', x === b));
   if (ui.sort === 'fast' && !APPS.some(a => cal(a.id).w != null)) toast('الأسرع يعتمد على أوقات الانتظار اللي تسجلها بعد كل مشوار');
   drawResults();
 }));
-document.querySelectorAll('#cls [data-c]').forEach(bt => bt.addEventListener('click', () => {
-  ui.cls = bt.dataset.c; document.querySelectorAll('#cls [data-c]').forEach(x => x.setAttribute('aria-pressed', x === bt));
+$$('#cls [data-c]').forEach(b => b.addEventListener('click', () => {
+  ui.cls = b.dataset.c; $$('#cls [data-c]').forEach(x => x.setAttribute('aria-pressed', x === b));
   drawResults();
 }));
-
-// paid / wait calibration
-let paidFor = null;
-$('res').addEventListener('click', e => {
-  const bt = e.target.closest('[data-paid]'); if (!bt) return;
-  paidFor = {id:bt.dataset.paid, c:+bt.dataset.c};
-  const a = APPS.find(x => x.id === paidFor.id);
-  $('paidh').innerHTML = `كم دفعت في ${a.n} (${CLS[paidFor.c]})؟`;
-  $('paid').value = ''; $('wait').value = '';
-  $('paidd').showModal();
-});
-$('paidd').addEventListener('close', () => {
-  if ($('paidd').returnValue !== 'ok' || !paidFor) return;
-  const id = paidFor.id, k = cal(id), v = +$('paid').value, w = $('wait').value === '' ? null : +$('wait').value;
-  const base = ui.last[id] * mult(paidFor.c);
-  if (v > 0 && base) { const ratio = Math.min(3, Math.max(0.33, v / base)); k.f = k.n ? k.f * 0.6 + ratio * 0.4 : ratio; k.n++; }
-  if (w != null && w >= 0) { k.w = k.wn ? k.w * 0.6 + w * 0.4 : w; k.wn = (k.wn || 0) + 1; }
-  st.cal[id] = k; save(); drawResults(); toast('تم، شكراً');
-});
-
-// settings
-function drawRates() {
-  $('rates').innerHTML = APPS.map(a => { const r = rate(a); return `<tr><td>${a.n}${a.mine ? ` <button type="button" class="del" data-del="${a.id}" aria-label="احذف ${a.n}">✕</button>` : ''}</td>` +
-    ['b','k','m','min'].map(k => `<td><input data-a="${a.id}" data-k="${k}" type="number" inputmode="decimal" step="0.05" min="0" value="${r[k]}" aria-label="${a.n} ${k}"></td>`).join('') + '</tr>'; }).join('');
-  $('m1').value = mult(1); $('m2').value = mult(2);
-}
-$('gear').addEventListener('click', () => { drawRates(); $('setd').showModal(); });
-$('rates').addEventListener('input', e => { const el = e.target; if (!el.dataset.a) return; (st.rates[el.dataset.a] ??= {})[el.dataset.k] = Math.max(0, +el.value || 0); save(); drawResults(); });
-$('rates').addEventListener('click', e => { const id = e.target.dataset?.del; if (!id) return; st.custom = st.custom.filter(x => x.id !== id); delete st.rates[id]; delete st.cal[id]; build(); save(); drawRates(); drawResults(); });
-['m1','m2'].forEach((i, k) => $(i).addEventListener('input', () => { const v = +$(i).value; if (v >= 1) { st.mult[k + 1] = v; save(); drawResults(); } }));
-$('add').addEventListener('click', () => {
-  const n = $('an').value.trim(); if (!n) return;
-  const g = k => Math.max(0, +$(k).value || 0);
-  st.custom.push({id:'c' + Date.now(), n:n.slice(0, 24), r:{b:g('ab'), k:g('ak'), m:g('am'), min:g('amin')}});
-  $('an').value = ''; build(); save(); drawRates(); drawResults(); toast('انضاف');
-});
-$('reset').addEventListener('click', () => { st.rates = {}; st.mult = {}; save(); drawRates(); drawResults(); });
-$('recal').addEventListener('click', () => { st.cal = {}; save(); drawResults(); toast('انمسحت التصحيحات'); });
+$('res').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) openRide(ui.list[+b.dataset.i]); });
+$('cancel').addEventListener('click', e => { e.preventDefault(); $('q').value = ''; $('q').blur(); ui.saveAs = null; ui.mapPick = false; screen(ui.route ? 'route' : 'home'); drawSugg(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('s-search')) { $('q').blur(); ui.saveAs = null; screen(ui.route ? 'route' : 'home'); } });
 
 // start
-drawSugg();
-locate(true);
+screen('home'); drawSugg(); locate(true);
 }
