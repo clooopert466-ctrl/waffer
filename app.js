@@ -87,7 +87,8 @@ async function loadCrowd() {
   } catch (e) {}
 }
 // Correction from everyone's reports: this traffic level first, then any time.
-const crowdF = (id, name, t) => CROWD[`${id}|${name}|${t}`] || CROWD[`${id}|${name}|`] || 1;
+// Correction: this phone's own screenshots first, then everyone's reports (this traffic level, then any time).
+const crowdF = (id, name, t) => (st.pf && st.pf[`${id}|${name}`]) || CROWD[`${id}|${name}|${t}`] || CROWD[`${id}|${name}|`] || 1;
 if (GC_CODE) { const s = document.createElement('script'); s.async = true; s.src = 'https://gc.zgo.at/count.js'; s.dataset.goatcounter = `https://${GC_CODE}.goatcounter.com/count`; document.head.appendChild(s); }
 
 const $ = i => document.getElementById(i);
@@ -543,32 +544,141 @@ $('res').addEventListener('click', e => {
 $('bookGo').addEventListener('click', () => {
   const x = ui.list[ui.sel]; copyDest(x);
   // remember what was opened, so we can ask for the app's price when the person comes back
-  if (SB_URL && x && !x.a.mine && ui.route) {
-    const now = ui.when || new Date();
-    ui.ask = {app:x.a.id, product:x.name, cls:x.c, km:+ui.route.km.toFixed(2), mins:+ui.route.mins.toFixed(1),
-      hour:now.getHours(), dow:now.getDay(), t:trafficAt(now), est:+x.raw.toFixed(2), shown:Math.round(x.p), n:x.a.n, at:Date.now()};
-  }
+  if (x && !x.a.mine && ui.route) ui.ask = Object.assign(tripCtx(x), {at:Date.now()});
 });
+function tripCtx(x) {
+  const now = ui.when || new Date();
+  return {app:x.a.id, product:x.name, cls:x.c, km:+ui.route.km.toFixed(2), mins:+ui.route.mins.toFixed(1),
+    hour:now.getHours(), dow:now.getDay(), t:trafficAt(now), est:+x.raw.toFixed(2), shown:Math.round(x.p), n:x.a.n};
+}
+// Our estimate for one product of an app on the current trip, before any correction.
+function estFor(a, name) {
+  const R = ui.route; if (!R) return null;
+  const t = trafficAt(ui.when || new Date()), mins = R.mins * [1, 1.25, 1.6][t], r = rate(a);
+  const base = (r.b + r.k * R.km + r.m * mins) * SURGE[t];
+  for (let c = 0; c < 5; c++) {
+    const mu = mult(c, a); if (!mu) continue;
+    const raw = Math.max(r.min * mu[0], base * mu[0] + mu[1]);
+    if (a.p[c] === name) return {raw, c};
+    if (c === 0 && a.sv) for (const [n, f] of a.sv) if (n === name) return {raw:raw * f, c};
+  }
+  return null;
+}
+function openAsk(q, title) {
+  $('askH').textContent = title || `كم السعر اللي طلع لك في ${q.n}؟`;
+  $('askS').textContent = `${q.product}. وفِّر قدّر ${q.shown} ريال.`;
+  $('askP').value = ''; $('shotOut').innerHTML = ''; $('shotIn').value = ''; ui.shot = null;
+  $('askD').dataset.q = JSON.stringify(q); $('askD').showModal();
+}
 function askPrice() {
   const q = ui.ask; if (!q || document.hidden || Date.now() - q.at < 4000 || Date.now() - q.at > 3 * 3600e3) return;
-  ui.ask = null;
-  $('askH').textContent = `كم السعر اللي طلع لك في ${q.n}؟`;
-  $('askS').textContent = `${q.product}. وفِّر قدّر ${q.shown} ريال.`;
-  $('askP').value = ''; $('askD').dataset.q = JSON.stringify(q); $('askD').showModal();
-  setTimeout(() => $('askP').focus(), 100);
+  ui.ask = null; openAsk(q);
 }
 document.addEventListener('visibilitychange', askPrice);
 addEventListener('focus', askPrice);
+$('shotLink').addEventListener('click', () => {
+  const x = ui.list[ui.sel]; if (!x || !ui.route) return;
+  openAsk(tripCtx(x), 'صحّح الأسعار من لقطة شاشة');
+  $('shotIn').click();
+});
+
+// ---------- screenshot reading (on the phone, the picture never leaves it) ----------
+// Pass 1 (Arabic + English) finds the rows that name a product; pass 2 re-reads each row's price with digits only.
+const OCR_JS = 'https://unpkg.com/tesseract.js@7.0.0/dist/tesseract.min.js', OCR_SRI = 'sha384-2BQ3U3OdKOb0Uczxqr41I9UvZkzr4V9Hv8uSzMMZAlmhsFClvdZX5wi5fDCzG+tM';
+let ocrP = null;
+function ocr() {
+  return ocrP ??= (async () => {
+    await new Promise((ok, no) => { const s = document.createElement('script'); s.src = OCR_JS; s.crossOrigin = ''; s.integrity = OCR_SRI; s.onload = ok; s.onerror = no; document.head.append(s); });
+    const opt = {workerPath:'https://unpkg.com/tesseract.js@7.0.0/dist/worker.min.js', corePath:'https://unpkg.com/tesseract.js-core@6.1.2',
+      langPath:new URL('lang', location.href).href, gzip:true};
+    const wa = await Tesseract.createWorker(['ara', 'eng'], 1, opt);
+    const wd = await Tesseract.createWorker('eng', 1, opt);
+    await wd.setParameters({tessedit_char_whitelist:'0123456789.', tessedit_pageseg_mode:'7'});
+    return {wa, wd};
+  })().catch(e => { ocrP = null; throw e; });
+}
+// Which of our products a line of the app's screen names. Order matters (Saver before UberX, etc).
+const NAMES = {
+  uber:[[/saver/i, 'UberX Saver'], [/xl/i, 'UberXL'], [/الانتظار|wait/i, 'Uber Wait & Save'], [/كومفورت|comfort/i, 'Uber Comfort'],
+        [/أولوية|اولوية|priority/i, 'أوبر أولوية'], [/black|بلاك/i, 'Uber Black'], [/uberx|uber x/i, 'UberX']],
+  careem:[[/توفير|budget/i, 'كريم Go توفير'], [/الكبيرة|max|big/i, 'كريم Max'], [/business|أعمال/i, 'كريم Business'], [/الأساسية|الاساسية|\bgo\b/i, 'كريم Go']],
+  bolt:[[/xl/i, 'Bolt XL'], [/comfort|كومفورت|راحة/i, 'Bolt Comfort'], [/bolt|economy|اقتصادي/i, 'Bolt']],
+  jeeny:[[/عائلي|family/i, 'جيني عائلي'], [/مميز|premium/i, 'جيني مميز'], [/اقتصادي|economy/i, 'جيني اقتصادي']],
+  kaiian:[[/عائلي|family/i, 'كيان عائلي'], [/مميز|premium/i, 'كيان مميز'], [/اقتصادي|economy/i, 'كيان اقتصادي']],
+  sama:[[/عائلي|family/i, 'سما عائلي'], [/مميز|premium/i, 'سما مميز'], [/اقتصادي|economy/i, 'سما اقتصادي']]
+};
+const toLatin = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫]/g, '.');
+function priceOf(txt) {
+  txt = toLatin(txt).replace(/\s/g, '');
+  let m = txt.match(/\d{1,4}\.\d{1,2}/); if (m) return +m[0];
+  m = txt.match(/\d{3,6}/); return m ? +m[0] / 100 : null;   // "13891" = 138.91: the point was missed
+}
+async function readShot(file, appHint) {
+  const {wa, wd} = await ocr();
+  const {data} = await wa.recognize(file, {}, {blocks:true});
+  const lines = [];
+  for (const b of data.blocks || []) for (const p of b.paragraphs) for (const l of p.lines) lines.push(l);
+  const all = lines.map(l => l.text).join(' ');
+  const app = /uber/i.test(all) ? 'uber' : /careem|كريم/i.test(all) ? 'careem' : /bolt/i.test(all) ? 'bolt' : /jeeny|جيني/i.test(all) ? 'jeeny' : appHint;
+  const W = Math.max(...(data.blocks || []).map(b => b.bbox.x1), 300), seen = new Set(), rows = [];
+  for (const l of lines) {
+    const txt = l.text.replace(/[\u200e\u200f]/g, '').trim();
+    if (/اختيار|choose|confirm|تأكيد/i.test(txt)) continue;    // the "Choose UberX" button
+    const hit = (NAMES[app] || []).find(([re]) => re.test(txt)); if (!hit || seen.has(hit[1])) continue;
+    const h = l.bbox.y1 - l.bbox.y0;
+    // the price sits at the start of the row (left side in the Arabic layout); try there, then the whole row
+    let price = null;
+    for (const rect of [{left:Math.max(0, l.bbox.x0 - 10), width:Math.round(W * 0.3)}, {left:0, width:W}]) {
+      const r = await wd.recognize(file, {rectangle:Object.assign({top:Math.max(0, l.bbox.y0 - 8), height:h + 16}, rect)});
+      price = priceOf(r.data.text); if (price) break;
+    }
+    if (price) { seen.add(hit[1]); rows.push({product:hit[1], price}); }
+  }
+  return {app, rows};
+}
+$('shotIn').addEventListener('change', async () => {
+  const f = $('shotIn').files[0]; if (!f) return;
+  const q = JSON.parse($('askD').dataset.q || 'null'); if (!q) return;
+  $('shotOut').innerHTML = '<p class="sub">نقرأ الصورة… أول مرة تاخذ ثواني</p>';
+  try {
+    const {app, rows} = await readShot(f, q.app);
+    const a = APPS.find(x => x.id === app);
+    const ok = rows.map(r => Object.assign(r, estFor(a, r.product) || {})).filter(r => r.raw && r.price >= r.raw * 0.4 && r.price <= r.raw * 2.5);
+    ui.shot = {app, rows:ok};
+    if (ok.length) { $('askS').textContent = ''; $('askH').textContent = 'تأكد من الأسعار وأرسلها'; }
+    $('shotOut').innerHTML = ok.length
+      ? `<p class="sub">لقينا في ${a.n}:</p><ul class="shotL">${ok.map(r => `<li><span>${esc(r.product)}</span><b><bdi dir="ltr">${r.price.toFixed(2)}</bdi></b></li>`).join('')}</ul>`
+      : rows.length ? '<p class="sub">الأسعار في الصورة ما تطابق هذا المشوار. صوّر أسعار نفس المشوار اللي في وفِّر.</p>'
+      : '<p class="sub">ما قدرنا نقرأ الأسعار من الصورة. صوّر شاشة الأسعار نفسها، أو اكتب السعر.</p>';
+  } catch (e) { $('shotOut').innerHTML = '<p class="sub">ما اشتغلت القراءة، تأكد من النت وجرّب مرة ثانية.</p>'; }
+});
+// Each price seen adjusts this phone's estimate for that product right away, and goes to the shared database if it is on.
+function learn(app, product, est, paid) {
+  st.pf = st.pf || {};
+  const k = `${app}|${product}`, r = Math.min(2.5, Math.max(0.4, paid / est));
+  st.pf[k] = st.pf[k] ? st.pf[k] * 0.5 + r * 0.5 : r;
+}
+async function share(rows) {
+  if (!SB_URL || !rows.length) return true;
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/fares`, {method:'POST', headers:Object.assign({'Content-Type':'application/json', Prefer:'return=minimal'}, sbH()), body:JSON.stringify(rows)});
+    return r.ok;
+  } catch (e) { return false; }
+}
 $('askD').addEventListener('close', async () => {
   if ($('askD').returnValue !== 'send') return;
-  const q = JSON.parse($('askD').dataset.q || 'null'), v = +$('askP').value;
-  if (!q || !(v > 0)) return;
-  if (v < q.est * 0.4 || v > q.est * 2.5) { toast('السعر بعيد جداً عن التقدير، تأكد منه'); return; }
-  const {n, shown, at, ...row} = q; row.paid = v;
-  try {
-    const r = await fetch(`${SB_URL}/rest/v1/fares`, {method:'POST', headers:Object.assign({'Content-Type':'application/json', Prefer:'return=minimal'}, sbH()), body:JSON.stringify(row)});
-    toast(r.ok ? 'وصل، شكراً. يساعد الكل يشوفون أسعار أدق' : 'ما وصل، جرّب بعدين');
-  } catch (e) { toast('ما وصل، تأكد من النت'); }
+  const q = JSON.parse($('askD').dataset.q || 'null'); if (!q) return;
+  const {n, shown, at, ...ctx} = q;
+  let rows = [];
+  if (ui.shot && ui.shot.rows.length) rows = ui.shot.rows.map(r => Object.assign({}, ctx, {app:ui.shot.app, product:r.product, cls:r.c, est:+r.raw.toFixed(2), paid:r.price}));
+  else {
+    const v = +$('askP').value; if (!(v > 0)) return;
+    if (v < q.est * 0.4 || v > q.est * 2.5) { toast('السعر بعيد جداً عن التقدير، تأكد منه'); return; }
+    rows = [Object.assign({}, ctx, {paid:v})];
+  }
+  rows.forEach(r => learn(r.app, r.product, r.est, r.paid)); save(); drawResults();
+  const ok = await share(rows);
+  toast(ok ? (rows.length > 1 ? `تم، صحّحنا ${rows.length} أسعار` : 'تم، صحّحنا السعر') : 'صحّحناها عندك، بس ما وصلت للسيرفر');
 });
 loadCrowd();
 $('cancel').addEventListener('click', e => { e.preventDefault(); $('q').value = ''; $('q').blur(); ui.saveAs = null; ui.mapPick = false; screen(ui.route ? 'route' : 'home'); drawSugg(); });
