@@ -45,7 +45,8 @@ const ETA = {0:[3,7], 1:[2,5], 2:[5,10], 3:[7,14], 4:[6,12], saver:[6,14]};
 const NOM = 'https://nominatim.openstreetmap.org';
 const OSRM = 'https://router.project-osrm.org/route/v1/driving/';
 const ME = 'موقعي الحالي', ONMAP = 'نقطة على الخريطة';
-// Well-known places in Abha and Khamis Mushait. Coordinates from OpenStreetMap (Nominatim), Dec 2026.
+// Well-known places in Riyadh, Jeddah, Abha and Khamis Mushait. Coordinates from OpenStreetMap (Nominatim), Dec 2026.
+// Only the ones near the person show up as suggestions (see near()).
 const PLACES = [
   ['مطار أبها الدولي','أبها',18.2416611,42.6537664,'✈'],
   ['الراشد مول','أبها، طريق الملك فهد',18.2371051,42.5799541,'🛍'],
@@ -62,8 +63,41 @@ const PLACES = [
   ['وسط خميس مشيط','خميس مشيط',18.3000000,42.7333330,'📍'],
   ['مستشفى القوات المسلحة بالجنوب','خميس مشيط، الهرير',18.2370732,42.7798001,'🏥'],
   ['المستشفى السعودي الألماني عسير','خميس مشيط، طريق الملك فهد',18.2812178,42.6693431,'🏥'],
-  ['حديقة المليون','خميس مشيط',18.3090320,42.6298744,'🌳']
+  ['حديقة المليون','خميس مشيط',18.3090320,42.6298744,'🌳'],
+  ['مطار الملك خالد الدولي','الرياض',24.9586204,46.7110396,'✈'],
+  ['مركز المملكة','الرياض، طريق الملك فهد',24.7113804,46.6743526,'🏙'],
+  ['برج الفيصلية','الرياض، العليا',24.6900585,46.6851783,'🏙'],
+  ['مركز الملك عبدالله المالي','الرياض',24.7656964,46.6407087,'🏙'],
+  ['بوليفارد رياض سيتي','الرياض، حطين',24.7684171,46.6044742,'🎡'],
+  ['الطريف، الدرعية','الدرعية',24.7329962,46.5733836,'🏛'],
+  ['الرياض بارك','الرياض، العقيق',24.7569124,46.6300962,'🛍'],
+  ['النخيل مول','الرياض، المغرزات',24.7667684,46.7157705,'🛍'],
+  ['الرياض جاليري','الرياض، طريق الملك فهد',24.7431728,46.6587070,'🛍'],
+  ['بانوراما مول','الرياض، المعذر الشمالي',24.6923438,46.6694738,'🛍'],
+  ['غرناطة مول','الرياض، غرناطة',24.7818076,46.7312323,'🛍'],
+  ['جامعة الملك سعود','الرياض، طريق الملك خالد',24.7241897,46.6231754,'🎓'],
+  ['مستشفى الملك فيصل التخصصي','الرياض، المؤتمرات',24.6707344,46.6745034,'🏥'],
+  ['محطة قطار الرياض','الرياض، الصناعية القديمة',24.6504685,46.7406568,'🚆'],
+  ['مطار الملك عبدالعزيز الدولي','جدة',21.6839754,39.1634852,'✈'],
+  ['جدة التاريخية (البلد)','جدة',21.4860371,39.1876960,'🏛'],
+  ['نافورة الملك فهد','جدة، الكورنيش',21.5156595,39.1450461,'⛲'],
+  ['الواجهة البحرية','جدة، الشاطئ',21.6230379,39.1081110,'🌊'],
+  ['رد سي مول','جدة، طريق الملك عبدالعزيز',21.6277503,39.1113299,'🛍'],
+  ['مول العرب','جدة، النزهة',21.6327088,39.1560708,'🛍'],
+  ['الأندلس مول','جدة، الفيحاء',21.5069978,39.2176744,'🛍'],
+  ['شارع التحلية','جدة',21.5612287,39.1970381,'🛍'],
+  ['جامعة الملك عبدالعزيز','جدة',21.4934146,39.2485449,'🎓'],
+  ['محطة قطار الحرمين، السليمانية','جدة',21.5167190,39.2462714,'🚆'],
+  ['مستشفى الملك فيصل التخصصي','جدة، الروضة',21.5590946,39.1484778,'🏥']
 ].map(([name, sub, lat, lon, ic]) => ({name, sub, lat, lon, ic}));
+// Cities with their own shared corrections: fares differ from city to city, so reports are kept per city.
+// A trip belongs to the city its pickup is in; anywhere else is 'other'. Starting rates are fitted to Abha fares.
+const CITIES = [
+  {id:'riyadh', lat:24.7136, lon:46.6753, r:75},
+  {id:'jeddah', lat:21.5433, lon:39.1728, r:60},
+  {id:'abha',   lat:18.2700, lon:42.6300, r:70}
+];
+const cityOf = p => (p && CITIES.find(c => hav(c, p) < c.r) || {id:'other'}).id;
 const near = p => { const c = ui.me || {lat:map.getCenter().lat, lon:map.getCenter().lng}; return hav(c, p) < 80; };
 const norm = s => s.replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
 // Shared prices (Supabase). Fill both to switch it on; the anon key is meant to be public.
@@ -72,22 +106,26 @@ const SB_URL = 'https://wocflbztikrythrattnz.supabase.co', SB_KEY = 'sb_publisha
 // New-style publishable keys (sb_publishable_…) go in the apikey header only; they are not JWTs.
 const sbH = () => ({apikey:SB_KEY});
 let CROWD = {};
-try { const c = JSON.parse(localStorage.getItem('waffer-crowd') || 'null'); if (c) CROWD = c.f || {}; } catch (e) {}
+try { localStorage.removeItem('waffer-crowd'); const c = JSON.parse(localStorage.getItem('waffer-crowd2') || 'null'); if (c) CROWD = c.f || {}; } catch (e) {}
 async function loadCrowd() {
   if (!SB_URL) return;
   try {
-    const c = JSON.parse(localStorage.getItem('waffer-crowd') || 'null');
+    const c = JSON.parse(localStorage.getItem('waffer-crowd2') || 'null');
     if (c && Date.now() - c.at < 3 * 3600e3) return;
-    const rows = await (await fetch(`${SB_URL}/rest/v1/fare_factors?select=app,product,t,f,n`, {headers:sbH()})).json();
+    const rows = await (await fetch(`${SB_URL}/rest/v1/fare_factors?select=city,app,product,t,f,n`, {headers:sbH()})).json();
     if (!Array.isArray(rows)) return;
-    const f = {}; for (const r of rows) f[`${r.app}|${r.product}|${r.t ?? ''}`] = Math.min(2.5, Math.max(0.4, r.f));
-    CROWD = f; localStorage.setItem('waffer-crowd', JSON.stringify({at:Date.now(), f}));
+    const f = {}; for (const r of rows) f[`${r.city ?? ''}|${r.app}|${r.product}|${r.t ?? ''}`] = Math.min(2.5, Math.max(0.4, r.f));
+    CROWD = f; localStorage.setItem('waffer-crowd2', JSON.stringify({at:Date.now(), f}));
     if (ui.route) drawResults();
   } catch (e) {}
 }
-// Correction from everyone's reports: this traffic level first, then any time.
-// Correction: this phone's own screenshots first, then everyone's reports (this traffic level, then any time).
-const crowdF = (id, name, t) => (st.pf && st.pf[`${id}|${name}`]) || CROWD[`${id}|${name}|${t}`] || CROWD[`${id}|${name}|`] || 1;
+// Correction: this phone's own reports in this city first, then everyone's reports in this city
+// (this traffic level, then any time), then everyone's reports from all cities.
+const crowdF = (id, name, t) => {
+  const c = ui.city || 'other';
+  return (st.pf && st.pf[`${c}|${id}|${name}`]) || CROWD[`${c}|${id}|${name}|${t}`] || CROWD[`${c}|${id}|${name}|`]
+    || CROWD[`|${id}|${name}|${t}`] || CROWD[`|${id}|${name}|`] || 1;
+};
 // Visit counter, in the same Supabase database (see supabase.sql): one row per opening, with the day (Riyadh time),
 // whether this phone is new today, and where the visit came from (?src= / utm_source, else the referring site's name).
 // No cookies, no IP, no location, no device id. Read the numbers in Supabase → Table Editor → visits_daily / visits_sources.
@@ -115,6 +153,8 @@ let st = {rates:{}, mult:{}, cal:{}, custom:[], recent:[], home:null, work:null,
 try { Object.assign(st, JSON.parse(localStorage.getItem('waffer2') || '{}')); } catch (e) {}
 for (const k of ['rates','mult','cal']) if (!st[k] || typeof st[k] !== 'object') st[k] = {};
 for (const k of ['custom','recent','off']) if (!Array.isArray(st[k])) st[k] = [];
+// Corrections saved before cities existed came from Abha trips (the only city with data then).
+if (st.pf) for (const k of Object.keys(st.pf)) if (k.split('|').length === 2) { st.pf['abha|' + k] ??= st.pf[k]; delete st.pf[k]; }
 const save = () => { try { localStorage.setItem('waffer2', JSON.stringify(st)); } catch (e) {} };
 
 let APPS = [];
@@ -332,7 +372,7 @@ async function route() {
     if (d.routes && d.routes[0]) { km = d.routes[0].distance / 1000; mins = d.routes[0].duration / 60; geo = d.routes[0].geometry; real = true; }
   } catch (e) {}
   if (seq !== routeSeq) return;
-  ui.route = {km, mins, real, geo};
+  ui.route = {km, mins, real, geo}; ui.city = cityOf(a);
   drawMap();
   drawResults();
 }
@@ -563,7 +603,7 @@ $('bookGo').addEventListener('click', () => {
 });
 function tripCtx(x) {
   const now = ui.when || new Date();
-  return {app:x.a.id, product:x.name, cls:x.c, km:+ui.route.km.toFixed(2), mins:+ui.route.mins.toFixed(1),
+  return {city:ui.city || 'other', app:x.a.id, product:x.name, cls:x.c, km:+ui.route.km.toFixed(2), mins:+ui.route.mins.toFixed(1),
     hour:now.getHours(), dow:now.getDay(), t:trafficAt(now), est:+x.raw.toFixed(2), shown:Math.round(x.p), n:x.a.n};
 }
 // Our estimate for one product of an app on the current trip, before any correction.
@@ -668,9 +708,9 @@ $('shotIn').addEventListener('change', async () => {
   } catch (e) { $('shotOut').innerHTML = '<p class="sub">ما اشتغلت القراءة، تأكد من النت وجرّب مرة ثانية.</p>'; }
 });
 // Each price seen adjusts this phone's estimate for that product right away, and goes to the shared database if it is on.
-function learn(app, product, est, paid) {
+function learn(city, app, product, est, paid) {
   st.pf = st.pf || {};
-  const k = `${app}|${product}`, r = Math.min(2.5, Math.max(0.4, paid / est));
+  const k = `${city}|${app}|${product}`, r = Math.min(2.5, Math.max(0.4, paid / est));
   st.pf[k] = st.pf[k] ? st.pf[k] * 0.5 + r * 0.5 : r;
 }
 async function share(rows) {
@@ -691,7 +731,7 @@ $('askD').addEventListener('close', async () => {
     if (v < q.est * 0.4 || v > q.est * 2.5) { toast('السعر بعيد جداً عن التقدير، تأكد منه'); return; }
     rows = [Object.assign({}, ctx, {paid:v})];
   }
-  rows.forEach(r => learn(r.app, r.product, r.est, r.paid)); save(); drawResults();
+  rows.forEach(r => learn(r.city, r.app, r.product, r.est, r.paid)); save(); drawResults();
   const ok = await share(rows);
   toast(ok ? (rows.length > 1 ? `تم، صحّحنا ${rows.length} أسعار` : 'تم، صحّحنا السعر') : 'صحّحناها عندك، بس ما وصلت للسيرفر');
 });

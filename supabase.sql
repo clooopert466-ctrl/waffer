@@ -33,12 +33,18 @@ grant insert on public.fares to anon;
 -- What the website reads: per app and product, the median of (price seen ÷ our estimate) over the last 45 days,
 -- per traffic level (t) and overall (t is null). Only groups with at least 3 reports, so one person cannot skew it.
 -- The median also ignores a few silly numbers.
-create or replace view public.fare_factors as
-select app, product, t, count(*)::int as n,
+-- Fares differ between cities: each report carries the city of its pickup (Riyadh, Jeddah, Abha/Khamis or other).
+alter table public.fares add column if not exists city text not null default 'other'
+  check (city in ('riyadh','jeddah','abha','other'));
+
+-- Medians per city (city set) and over all cities (city is null), each per traffic level and overall (t is null).
+drop view if exists public.fare_factors;
+create view public.fare_factors as
+select city, app, product, t, count(*)::int as n,
        round(percentile_cont(0.5) within group (order by paid / est)::numeric, 3)::real as f
 from public.fares
 where created_at > now() - interval '45 days'
-group by grouping sets ((app, product, t), (app, product))
+group by grouping sets ((city, app, product, t), (city, app, product), (app, product, t), (app, product))
 having count(*) >= 3;
 
 grant select on public.fare_factors to anon;
