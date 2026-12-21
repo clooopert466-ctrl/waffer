@@ -28,7 +28,7 @@ const BASE = [
   {id:'sama',   n:'سما',  c:'#d6338a', r:{b:0, k:0.943, m:0.15, min:7},  mu:[[1,0], [1.33,0], null, null, null],
    p:['سما إيكو لايت','سما أولوية','','','']}
 ];
-// Only Uber documents a link that opens a trip with the destination filled in.
+// Uber documents a link that opens a trip with the destination filled in; Bolt's old Taxify link does the same on iPhone.
 // For the others there is no official link: we copy the destination and open the app's store page
 // (it shows "Open" when the app is installed).
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -493,6 +493,9 @@ function rideHref(x) {
     (a && a.name !== ME ? `&pickup[latitude]=${a.lat}&pickup[longitude]=${a.lon}&pickup[nickname]=${encodeURIComponent(a.name)}` : '&pickup=my_location') +
     `&dropoff[latitude]=${b.lat}&dropoff[longitude]=${b.lon}&dropoff[nickname]=${encodeURIComponent(b.name)}&dropoff[formatted_address]=${encodeURIComponent(b.name)}`;
   if (!s) return '';
+  // Bolt on iPhone: its old Taxify link opens a booking with the destination filled in (checked on the owner's
+  // iPhone, Dec 2026). The pickup is the phone's current location.
+  if (IOS && x.a.id === 'bolt') return `taxify://action/bookaride?pickup=my_location&dropoff_latitude=${b.lat}&dropoff_longitude=${b.lon}&dropoff_title=${encodeURIComponent(b.name)}`;
   if (IOS) return s.scheme || s.ios;
   // Android: open the installed app by its package name; Chrome falls back to the Play Store page if it is missing.
   return s.pkg ? `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${s.pkg};S.browser_fallback_url=${encodeURIComponent(s.android)};end` : s.android;
@@ -507,8 +510,10 @@ function updBook() {
   $('bookGo').target = /^https?:/.test(href) ? '_blank' : '_self';
   $('bookGo').textContent = `اطلب في ${x.a.n}، ${Math.round(x.p)} ريال`;
 }
+// Apps whose link already carries the destination: Uber everywhere, Bolt on iPhone.
+const fillsDest = x => x && (x.a.id === 'uber' || (IOS && x.a.id === 'bolt'));
 async function copyDest(x, quiet) {
-  if (!x || x.a.id === 'uber' || !STORE[x.a.id] || !ui.to) return;
+  if (!x || fillsDest(x) || !STORE[x.a.id] || !ui.to) return;
   try { await navigator.clipboard.writeText(ui.to.name); if (!quiet) toast('نسخنا الوجهة، الصقها في ' + x.a.n); } catch (e) {}
 }
 
@@ -694,7 +699,7 @@ const rememberAsk = x => { if (x && !x.a.mine && ui.route) ui.ask = Object.assig
 $('bookGo').addEventListener('click', e => {
   const x = ui.list[ui.sel];
   st.guided = st.guided || {};
-  const guide = x && x.a.id !== 'uber' && STORE[x.a.id] && ui.to && (st.guided[x.a.id] || 0) < 2;
+  const guide = x && !fillsDest(x) && STORE[x.a.id] && ui.to && (st.guided[x.a.id] || 0) < 2;
   copyDest(x, guide);
   // Apps other than Uber open on their home screen, without the destination. The first two times for each app,
   // show how to paste it before leaving; after that, go straight there.
