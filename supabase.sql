@@ -26,6 +26,9 @@ alter table public.fares enable row level security;
 drop policy if exists "anyone can add a fare" on public.fares;
 create policy "anyone can add a fare" on public.fares for insert to anon with check (true);
 revoke select, update, delete on public.fares from anon, authenticated;
+-- New Supabase projects may not expose new tables to the API by default: allow the insert explicitly.
+grant usage on schema public to anon;
+grant insert on public.fares to anon;
 
 -- What the website reads: per app and product, the median of (price seen ÷ our estimate) over the last 45 days,
 -- per traffic level (t) and overall (t is null). Only groups with at least 3 reports, so one person cannot skew it.

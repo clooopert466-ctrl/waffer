@@ -70,8 +70,9 @@ const norm = s => s.replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').r
 const GC_CODE = '';
 // Shared prices (Supabase). Fill both to switch it on; the anon key is meant to be public.
 // The database only accepts new reports and hands back medians (see supabase.sql).
-const SB_URL = '', SB_KEY = '';
-const sbH = () => ({apikey:SB_KEY, Authorization:'Bearer ' + SB_KEY});
+const SB_URL = 'https://wocflbztikrythrattnz.supabase.co', SB_KEY = 'sb_publishable_8sOZwdrO6OcsjOpSMJiW0Q_GZ7N75FH';
+// New-style publishable keys (sb_publishable_…) go in the apikey header only; they are not JWTs.
+const sbH = () => ({apikey:SB_KEY});
 let CROWD = {};
 try { const c = JSON.parse(localStorage.getItem('waffer-crowd') || 'null'); if (c) CROWD = c.f || {}; } catch (e) {}
 async function loadCrowd() {
