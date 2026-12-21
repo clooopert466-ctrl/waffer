@@ -501,7 +501,7 @@ function page(name) {
       </div>`;
   } else if (name === 'about') {
     h = `<h2>عن وفِّر</h2><p>وفِّر يقارن سعر مشوارك التقريبي بين تطبيقات التوصيل ويرتبها من الأرخص.</p>
-      <p>ما يحتاج حساب، وما يربط حساباتك في أي تطبيق، وكل بياناتك محفوظة في جوالك بس. الأسعار تقديرية، وتتحسن من الأسعار اللي يرسلها المستخدمين.</p><p>لما ترسل سعر، نرسل اسم التطبيق والفئة والمسافة ومدة المشوار والساعة والسعر بس. ما نرسل موقعك ولا أي شي يعرّف عنك.</p>
+      <p>ما يحتاج حساب، وما يربط حساباتك في أي تطبيق، وكل بياناتك محفوظة في جوالك بس. الأسعار تقديرية، وتتحسن من الأسعار اللي يرسلها المستخدمين.</p><p>لما ترسل سعر، نرسل المدينة واسم التطبيق والفئة والمسافة ومدة المشوار والساعة والسعر بس. ما نرسل موقعك ولا أي شي يعرّف عنك.</p>
       <p>نحسب عدد مرات فتح التطبيق ومن وين جا الزائر بس، بدون كوكيز وبدون أي بيانات شخصية.</p><p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط من OpenFreeMap وبيانات OpenStreetMap، والبحث من Photon (komoot) و Nominatim.</p><p>أوقات وصول السيارة تقديرية.</p>`;
   }
   $('pageB').innerHTML = h;
@@ -739,6 +739,16 @@ loadCrowd();
 $('cancel').addEventListener('click', e => { e.preventDefault(); $('q').value = ''; $('q').blur(); ui.saveAs = null; ui.mapPick = false; screen(ui.route ? 'route' : 'home'); drawSugg(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('s-search')) { $('q').blur(); ui.saveAs = null; screen(ui.route ? 'route' : 'home'); } });
 
-// start
-screen('home'); drawSugg(); locate(true);
+// start. A link can carry a trip: ?to=lat,lon&tn=name[&from=lat,lon&fn=name] (used by the route pages in r/).
+screen('home'); drawSugg();
+(function tripFromLink() {
+  const q = new URLSearchParams(location.search), pt = (v, n) => {
+    const [lat, lon] = (v || '').split(',').map(Number);
+    return lat >= 16 && lat <= 33 && lon >= 34 && lon <= 56 ? {name:(n || ONMAP).slice(0, 80), lat, lon} : null;
+  };
+  const to = pt(q.get('to'), q.get('tn')); if (!to) return;
+  ui.to = to; ui.from = pt(q.get('from'), q.get('fn'));
+  if (ui.from) route(); else { ui.editing = 'from'; }
+})();
+locate(true);
 }

@@ -92,6 +92,7 @@ dialog label{display:block;font-size:14px;color:var(--mut);margin:8px 0 4px}
 .side{margin:0;margin-inline-start:auto;height:100vh;max-height:100vh;width:min(300px,82vw);border-radius:0;padding:calc(env(safe-area-inset-top) + 18px) 16px 16px;flex-direction:column;gap:6px}
 .side[open]{display:flex}
 .side button{text-align:start;background:none;padding:0 8px;font-size:17px}
+.side .mlink{display:flex;align-items:center;min-height:44px;padding:0 8px;font-size:17px;color:inherit;text-decoration:none}
 .side .ghost{margin-top:auto;text-align:center}
 .mhead{display:flex;align-items:center;gap:10px;font-size:22px;margin-bottom:12px}
 .mhead img{border-radius:12px}
