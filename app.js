@@ -66,8 +66,6 @@ const PLACES = [
 ].map(([name, sub, lat, lon, ic]) => ({name, sub, lat, lon, ic}));
 const near = p => { const c = ui.me || {lat:map.getCenter().lat, lon:map.getCenter().lng}; return hav(c, p) < 80; };
 const norm = s => s.replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
-// Visit counter (GoatCounter, no cookies, no personal data). Empty = off.
-const GC_CODE = '';
 // Shared prices (Supabase). Fill both to switch it on; the anon key is meant to be public.
 // The database only accepts new reports and hands back medians (see supabase.sql).
 const SB_URL = 'https://wocflbztikrythrattnz.supabase.co', SB_KEY = 'sb_publishable_8sOZwdrO6OcsjOpSMJiW0Q_GZ7N75FH';
@@ -90,7 +88,23 @@ async function loadCrowd() {
 // Correction from everyone's reports: this traffic level first, then any time.
 // Correction: this phone's own screenshots first, then everyone's reports (this traffic level, then any time).
 const crowdF = (id, name, t) => (st.pf && st.pf[`${id}|${name}`]) || CROWD[`${id}|${name}|${t}`] || CROWD[`${id}|${name}|`] || 1;
-if (GC_CODE) { const s = document.createElement('script'); s.async = true; s.src = 'https://gc.zgo.at/count.js'; s.dataset.goatcounter = `https://${GC_CODE}.goatcounter.com/count`; document.head.appendChild(s); }
+// Visit counter, in the same Supabase database (see supabase.sql): one row per opening, with the day (Riyadh time),
+// whether this phone is new today, and where the visit came from (?src= / utm_source, else the referring site's name).
+// No cookies, no IP, no location, no device id. Read the numbers in Supabase → Table Editor → visits_daily / visits_sources.
+(function countVisit() {
+  if (!SB_URL || navigator.webdriver) return;
+  try {
+    const day = new Date().toLocaleDateString('en-CA', {timeZone:'Asia/Riyadh'});
+    const isNew = localStorage.getItem('waffer-seen') !== day; localStorage.setItem('waffer-seen', day);
+    const q = new URLSearchParams(location.search);
+    let src = q.get('src') || q.get('utm_source') || '';
+    if (!src && document.referrer) { try { const h = new URL(document.referrer).hostname; if (h !== location.hostname) src = h.replace(/^(www|m|l|lm|vm)\./, ''); } catch (e) {} }
+    if (!src && matchMedia('(display-mode: standalone)').matches) src = 'app';
+    src = (src || 'direct').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 40) || 'direct';
+    fetch(`${SB_URL}/rest/v1/visits`, {method:'POST', keepalive:true,
+      headers:Object.assign({'Content-Type':'application/json', Prefer:'return=minimal'}, sbH()), body:JSON.stringify({new:isNew, src})}).catch(() => {});
+  } catch (e) {}
+})();
 
 const $ = i => document.getElementById(i);
 const $$ = s => document.querySelectorAll(s);
@@ -448,7 +462,7 @@ function page(name) {
   } else if (name === 'about') {
     h = `<h2>عن وفِّر</h2><p>وفِّر يقارن سعر مشوارك التقريبي بين تطبيقات التوصيل ويرتبها من الأرخص.</p>
       <p>ما يحتاج حساب، وما يربط حساباتك في أي تطبيق، وكل بياناتك محفوظة في جوالك بس. الأسعار تقديرية، وتتحسن من الأسعار اللي يرسلها المستخدمين.</p><p>لما ترسل سعر، نرسل اسم التطبيق والفئة والمسافة ومدة المشوار والساعة والسعر بس. ما نرسل موقعك ولا أي شي يعرّف عنك.</p>
-      <p>${GC_CODE ? 'نحسب عدد مرات فتح التطبيق بس، بدون كوكيز وبدون أي بيانات شخصية (GoatCounter).' : ''}</p><p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط من OpenFreeMap وبيانات OpenStreetMap، والبحث من Photon (komoot) و Nominatim.</p><p>أوقات وصول السيارة تقديرية.</p>`;
+      <p>نحسب عدد مرات فتح التطبيق ومن وين جا الزائر بس، بدون كوكيز وبدون أي بيانات شخصية.</p><p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط من OpenFreeMap وبيانات OpenStreetMap، والبحث من Photon (komoot) و Nominatim.</p><p>أوقات وصول السيارة تقديرية.</p>`;
   }
   $('pageB').innerHTML = h;
   $('page').showModal();

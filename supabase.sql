@@ -42,3 +42,30 @@ group by grouping sets ((app, product, t), (app, product))
 having count(*) >= 3;
 
 grant select on public.fare_factors to anon;
+
+-- ---------- Visit counter ----------
+-- One row per opening of the site: the day (Riyadh time), whether this phone is new today, and where the visit came
+-- from (tiktok.com, google.com, app, direct, or ?src=… on a shared link). No IP, no location, no device id.
+create table if not exists public.visits (
+  id         bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  day        date not null default (now() at time zone 'Asia/Riyadh')::date,
+  new        boolean not null default true,
+  src        text not null default 'direct' check (char_length(src) between 1 and 40)
+);
+alter table public.visits enable row level security;
+drop policy if exists "anyone can add a visit" on public.visits;
+create policy "anyone can add a visit" on public.visits for insert to anon with check (true);
+revoke select, update, delete on public.visits from anon, authenticated;
+grant insert on public.visits to anon;
+
+-- For the owner only (Table Editor): per day, openings and people (phones new that day), newest first.
+create or replace view public.visits_daily with (security_invoker = true) as
+select day, count(*)::int as openings, count(*) filter (where new)::int as people
+from public.visits group by day order by day desc;
+-- Where people came from in the last 30 days.
+create or replace view public.visits_sources with (security_invoker = true) as
+select src, count(*) filter (where new)::int as people, count(*)::int as openings
+from public.visits where day > (now() at time zone 'Asia/Riyadh')::date - 30
+group by src order by people desc;
+revoke all on public.visits_daily, public.visits_sources from anon, authenticated;
