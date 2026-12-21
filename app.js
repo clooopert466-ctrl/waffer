@@ -267,7 +267,8 @@ const nomCache = new Map();
 let qSeq = 0;
 function center() { const c = ui.me || {lat:map.getCenter().lat, lon:map.getCenter().lng}; return c; }
 function distTxt(p) { const d = hav(center(), p); return d < 1 ? `${Math.round(d * 1000)} م` : `${d < 10 ? d.toFixed(1) : Math.round(d)} كم`; }
-function localMatches(q) { return PLACES.filter(p => norm(p.name + ' ' + p.sub).includes(norm(q.trim()))); }
+// Well-known places matching the text, nearest first (two cities can have a place with the same name).
+function localMatches(q) { const c = center(); return PLACES.filter(p => norm(p.name + ' ' + p.sub).includes(norm(q.trim()))).sort((x, y) => hav(c, x) - hav(c, y)); }
 function show(local, remote, title) {
   const seen = new Set(local.map(p => p.name));
   const items = local.concat(remote.filter(x => !seen.has(x.name) && (seen.add(x.name), true)));
@@ -582,7 +583,7 @@ function page(name) {
     h = `<h2>تسعيرة التطبيقات</h2><p>بالريال. الافتراضي تقديري تقريباً، مو من الشركات. عدّله على آخر أسعار شفتها.</p>
       <div class="scroll"><table><thead><tr><th>التطبيق</th><th>فتحة</th><th>كيلو</th><th>دقيقة</th><th>أقل</th></tr></thead><tbody>` +
       APPS.map(a => { const r = rate(a); return `<tr><td>${a.n}${a.mine ? ` <button type="button" class="del" data-del="${a.id}" aria-label="احذف ${a.n}">✕</button>` : ''}</td>` +
-        ['b','k','m','min'].map(k => `<td><input data-a="${a.id}" data-k="${k}" type="number" inputmode="decimal" step="0.05" min="0" value="${r[k]}" aria-label="${a.n} ${k}"></td>`).join('') + '</tr>'; }).join('') +
+        ['b','k','m','min'].map(k => `<td><input data-a="${a.id}" data-k="${k}" type="number" inputmode="decimal" step="any" value="${r[k]}" aria-label="${a.n} ${k}"></td>`).join('') + '</tr>'; }).join('') +
       `</tbody></table></div>
       <h4>أضف تطبيق</h4>
       <input id="an" list="sug" maxlength="24" placeholder="اسم التطبيق، مثلاً: إن درايف">
