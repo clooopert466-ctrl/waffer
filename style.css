@@ -157,3 +157,4 @@ dialog.ask input{margin-top:10px;font-size:20px;font-weight:700;text-align:cente
 .shotL li{display:flex;justify-content:space-between;padding:6px 2px;border-bottom:1px solid var(--line)}
 .linkB{background:none;color:var(--acc);font-weight:600;font-size:14px;min-height:40px;padding:0;margin-top:8px;text-align:start}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pr .unk{font-size:12px;color:var(--mut);white-space:normal;max-width:80px;line-height:1.3}

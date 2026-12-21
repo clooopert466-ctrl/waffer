@@ -1,6 +1,6 @@
 // Builds the static route pages in r/ (one per popular trip) and sitemap.xml, for Google.
 // Run after changing PLACES, CITIES or BASE in app.js:  node tools/make-pages.js
-// Prices are the same starting estimates the app uses (standard class, normal traffic), shown as a ±10% range
+// Prices are the same starting estimates the app uses (standard class, normal traffic), shown as a range (±8% for apps fitted to several trips, ±15–22% for the rest; apps with no real fares are left out)
 // and marked approximate; the button opens the app with the trip filled in, where live corrections apply.
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), SITE = 'https://clooopert466-ctrl.github.io/waffer/';
@@ -25,9 +25,11 @@ const isAir = p => p.ic === '✈' || p.name === 'المسجد الحرام' || p
 function prices(km, mins) {
   const out = [];
   for (const a of BASE) {
+    if (a.q === 'none') continue;   // no real fares for this app yet: no number shown (same as the app)
     const r = a.r, raw = Math.max(r.min, r.b + r.k * km + r.m * mins);
-    out.push({app:a.n, name:a.p[0], p:raw});
-    for (const [n, f] of a.sv || []) out.push({app:a.n, name:n, p:Math.max(r.min * f, raw * f)});
+    const s = a.q === 'fit' ? 0.08 : km > 30 ? 0.22 : 0.15;
+    out.push({app:a.n, name:a.p[0], p:raw, s});
+    for (const [n, f] of a.sv || []) out.push({app:a.n, name:n, p:Math.max(r.min * f, raw * f), s});
   }
   return out.sort((x, y) => x.p - y.p);
 }
@@ -65,7 +67,7 @@ const url = f => SITE + 'r/' + encodeURIComponent(f);
 for (const pg of pages) {
   const {f, t} = pg, km = hav(f, t) * 1.3, mins = km < 8 ? km / 30 * 60 : 16 + (km - 8) / 60 * 60,  // city streets ~30 km/h, then highways ~60 km/h
     list = prices(km, mins);
-  const lo = Math.round(list[0].p * 0.9), hi = Math.round(list[list.length - 1].p * 1.1);
+  const lo = Math.round(list[0].p * (1 - list[0].s)), hi = Math.round(Math.max(...list.map(x => x.p * (1 + x.s))));
   const tc = cityOf(t), where = tc === pg.city || !CN[tc] ? `في ${CN[pg.city]}` : `بين ${CN[pg.city]} و${CN[tc]}`;
   const title = `كم سعر مشوار من ${f.name} إلى ${t.name}؟ | وفِّر`;
   const desc = `سعر مشوار من ${f.name} إلى ${t.name} ${where} تقريباً بين ${lo} و ${hi} ريال. قارن أوبر وكريم وبولت وجيني وكيان وسما وإيكو رايد، بدون حساب.`;
@@ -79,7 +81,7 @@ for (const pg of pages) {
     `<h1>كم سعر مشوار من ${esc(f.name)} إلى ${esc(t.name)}؟</h1>
 <p>${where}، سعر المشوار العادي تقريباً بين <b>${lo}</b> و <b>${hi}</b> ريال حسب التطبيق والوقت.</p>
 <div class="facts"><span>حوالي <b>${km.toFixed(0)}</b> كم</span><span>حوالي <b>${Math.round(mins)}</b> دقيقة بدون زحمة</span></div>
-<table>${list.map(x => `<tr><td>${esc(x.name)} <small>${esc(x.app)}</small></td><td>${Math.round(x.p * 0.9)}–${Math.round(x.p * 1.1)} ﷼</td></tr>`).join('')}</table>
+<table>${list.map(x => `<tr><td>${esc(x.name)} <small>${esc(x.app)}</small></td><td>${Math.round(x.p * (1 - x.s))}–${Math.round(x.p * (1 + x.s))} ﷼</td></tr>`).join('')}</table>
 <a class="cta" href="${go}">شوف السعر المحدّث الحين في وفِّر</a>
 <p>وقت الذروة (الصبح من ٧ إلى ٩، والعصر من ٤ إلى ٧) يرفع السعر. وفِّر يحسب الزحمة حسب الوقت اللي تختاره، ويصحح الأسعار من اللي يرسلها الناس.</p>
 ${rel.length ? `<h2>مشاوير قريبة</h2><ul>${rel.map(x => `<li><a href="${encodeURIComponent(x.file)}">من ${esc(x.f.name)} إلى ${esc(x.t.name)}</a></li>`).join('')}</ul>` : ''}

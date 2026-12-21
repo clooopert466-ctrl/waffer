@@ -9,26 +9,26 @@
 const BASE = [
   // Uber factors fitted to real fares (short ~11 km and long ~91 km): Priority 20.98/172.98, Comfort 19.98-20.98/179.98,
   // UberXL 25.98/182.99 against UberX 16.95-17.96/159.94. Black has no Abha data: estimate.
-  {id:'uber',   n:'أوبر', c:'#111111', r:{b:-1.2, k:1.622, m:0.15, min:10}, mu:[[1,0], [1.063,3], [1.12,0.9], [1.8,5], [1.098,7.4]],
+  {id:'uber',   n:'أوبر', c:'#111111', q:'fit', r:{b:-1.2, k:1.622, m:0.15, min:10}, mu:[[1,0], [1.063,3], [1.12,0.9], [1.8,5], [1.098,7.4]],
    p:['UberX','أوبر أولوية','Uber Comfort','Uber Black','UberXL'], sv:[['Uber Wait & Save', 0.79], ['UberX Saver', 0.85]]},
   // Careem on the same short trip (10.6 km, 13 min): Go 16.39 and 17.93, Budget 14.05 and 13.95, Comfort 20.98,
   // Max 25.02. Business is Careem's top class: estimate.
-  {id:'careem', n:'كريم', c:'#2fb35b', r:{b:-4.65, k:1.874, m:0.15, min:10}, mu:[[1,0], null, [1.17,0], [1.6,0], [1.46,0]],
+  {id:'careem', n:'كريم', c:'#2fb35b', q:'fit', r:{b:-4.65, k:1.874, m:0.15, min:10}, mu:[[1,0], null, [1.17,0], [1.6,0], [1.46,0]],
    p:['كريم Go','','كريم Comfort','كريم Business','كريم Max'], sv:[['كريم Go توفير', 0.816]]},
   // Bolt, Kaiian, SAMA and Eco Ride fitted to one real set of fares each on that trip (Dec 2026, night, no surge):
   // Bolt 16 / Priority 19 / Wait & Save 15 / Comfort 19 / XL 23; SAMA Economy 15.75 / Lady 22.49;
   // Kaiian Small 16 / Medium 27 / Family 36; Eco Ride Eco Lite 11.95 / Priority 15.93. Jeeny: no real fares yet.
   // One trip each: the per-km rate is a guess shared with the others; people's reports correct it.
   // Bolt Premium seen at 29 and 39 when Bolt was 16-19: about 1.9×.
-  {id:'bolt',   n:'بولت', c:'#1a9e63', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], [1.19,0], [1.19,0], [1.9,0], [1.44,0]],
+  {id:'bolt',   n:'بولت', c:'#1a9e63', q:'one', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], [1.19,0], [1.19,0], [1.9,0], [1.44,0]],
    p:['Bolt','Bolt أولوية','Bolt راحة','Bolt Premium','Bolt XL'], sv:[['Bolt انتظر ووفر', 0.94]]},
-  {id:'jeeny',  n:'جيني', c:'#7b3fa0', r:{b:0, k:1.5,   m:0.15, min:9},  mu:[[1,0], null, [1.25,0], null, [1.5,0]],
+  {id:'jeeny',  n:'جيني', c:'#7b3fa0', q:'none', r:{b:0, k:1.5,   m:0.15, min:9},  mu:[[1,0], null, [1.25,0], null, [1.5,0]],
    p:['جيني اقتصادي','','جيني مميز','','جيني عائلي']},
-  {id:'kaiian', n:'كيان', c:'#5b2d8e', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], null, [1.69,0], null, [2.25,0]],
+  {id:'kaiian', n:'كيان', c:'#5b2d8e', q:'one', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], null, [1.69,0], null, [2.25,0]],
    p:['كيان صغيرة','','كيان متوسطة','','كيان عائلية']},
-  {id:'sama',   n:'سما',  c:'#c99a06', r:{b:0, k:1.302, m:0.15, min:9},  mu:[[1,0], null, null, null, null],
+  {id:'sama',   n:'سما',  c:'#c99a06', q:'one', r:{b:0, k:1.302, m:0.15, min:9},  mu:[[1,0], null, null, null, null],
    p:['سما اقتصادية','','','',''], sv:[['سما ليدي', 1.43]]},
-  {id:'ecoride', n:'إيكو رايد', c:'#d6338a', r:{b:0, k:0.943, m:0.15, min:7},  mu:[[1,0], [1.33,0], null, null, null],
+  {id:'ecoride', n:'إيكو رايد', c:'#d6338a', q:'one', r:{b:0, k:0.943, m:0.15, min:7},  mu:[[1,0], [1.33,0], null, null, null],
    p:['إيكو لايت','إيكو أولوية','','','']}
 ];
 // Uber documents a link that opens a trip with the destination filled in; Bolt's old Taxify link does the same on iPhone.
@@ -153,6 +153,17 @@ async function loadCrowd() {
 }
 // Correction: this phone's own reports in this city first, then everyone's reports in this city
 // (this traffic level, then any time), then everyone's reports from all cities.
+// How sure a price is, shown as a range instead of one number. Backed by reports: ±6%. Apps fitted to several
+// real trips (q 'fit'): ±8%. Fitted to one short trip (q 'one'): ±15%, wider on long trips. No real fares at all
+// (q 'none') and no reports: no number is shown, only "open the app to see the price".
+function priceRange(x, km) {
+  if (x.a.mine) return {lo:x.p, hi:x.p};
+  if (!x.src && x.a.q === 'none') return null;
+  const s = x.src ? 0.06 : x.a.q === 'fit' ? 0.08 : km > 30 ? 0.22 : 0.15;
+  const lo = Math.round(x.p * (1 - s)), hi = Math.round(x.p * (1 + s));
+  return {lo, hi:Math.max(hi, lo + 1)};
+}
+const rangeTxt = r => r ? (r.lo === r.hi ? `${r.lo}` : `${r.lo}–${r.hi}`) : '';
 // Where a product's price comes from: 'mine' (this phone's reports), 'crowd' (people's reports in this city or
 // overall) or '' (starting estimate only). Shown as a small badge so people know which prices are backed by reports.
 const priceSrc = (id, name, t) => {
@@ -515,7 +526,7 @@ function updBook() {
   $('bookGo').classList.toggle('hide', !href);
   $('bookGo').href = href || '#';
   $('bookGo').target = /^https?:/.test(href) ? '_blank' : '_self';
-  $('bookGo').textContent = `اطلب في ${x.a.n}، ${Math.round(x.p)} ريال`;
+  $('bookGo').textContent = x.r ? `اطلب في ${x.a.n}، ${rangeTxt(x.r)} ريال` : `افتح ${x.a.n} وشوف السعر`;
 }
 // Apps whose link already carries the destination: Uber everywhere, Bolt on iPhone.
 const fillsDest = x => x && (x.a.id === 'uber' || (IOS && x.a.id === 'bolt'));
@@ -559,8 +570,10 @@ function drawResults() {
     }
   }
   ui.list = list;
-  if (ui.sort === 'fast') list.sort((x, y) => (x.eta.lo + x.eta.hi) - (y.eta.lo + y.eta.hi) || x.p - y.p);
-  else list.sort((x, y) => x.p - y.p);
+  for (const x of list) x.r = priceRange(x, R.km);
+  const unk = x => x.r ? 0 : 1;
+  if (ui.sort === 'fast') list.sort((x, y) => unk(x) - unk(y) || (x.eta.lo + x.eta.hi) - (y.eta.lo + y.eta.hi) || x.p - y.p);
+  else list.sort((x, y) => unk(x) - unk(y) || x.p - y.p);
   const start0 = ui.when || new Date();
   const wait = x => `السيارة توصلك خلال <bdi dir="ltr">${x.eta.lo}-${x.eta.hi}</bdi> د${x.eta.real ? '' : ' تقريباً'}`;
   const arr = x => `توصل الوجهة ${hm(new Date(start0.getTime() + ((x.eta.lo + x.eta.hi) / 2 + mins) * 6e4))}`;
@@ -569,7 +582,7 @@ function drawResults() {
   $('res').innerHTML = list.map((x, j) => `<li><button type="button" data-i="${j}" aria-pressed="${j === ui.sel}">
       <span class="av" style="background:${x.a.c}">${x.a.n.charAt(0)}</span>
       <span><span class="nm">${x.name}</span><span class="sub"><span>${wait(x)}</span><span>${arr(x)}</span><span>👤 <bdi dir="ltr">${SEATS[x.c]}</bdi></span></span></span>
-      <span class="pr"><bdi dir="ltr">${Math.round(x.p)}</bdi><small>ريال</small>${x.src ? `<small class="ok">✓ ${x.src === 'mine' ? 'من أسعارك' : 'من أسعار الناس'}</small>` : ''}</span>
+      <span class="pr">${x.r ? `<bdi dir="ltr">${rangeTxt(x.r)}</bdi><small>ريال تقريباً</small>` : '<small class="unk">السعر داخل التطبيق</small>'}${x.src ? `<small class="ok">✓ ${x.src === 'mine' ? 'من أسعارك' : 'من أسعار الناس'}</small>` : ''}</span>
     </button></li>`).join('');
   updBook(); chips();
 }
@@ -726,7 +739,7 @@ $('bookGo').addEventListener('click', e => {
 function tripCtx(x) {
   const now = ui.when || new Date();
   return {city:ui.city || 'other', app:x.a.id, product:x.name, cls:x.c, km:+ui.route.km.toFixed(2), mins:+ui.route.mins.toFixed(1),
-    hour:now.getHours(), dow:now.getDay(), t:trafficAt(now), est:+x.raw.toFixed(2), shown:Math.round(x.p), n:x.a.n};
+    hour:now.getHours(), dow:now.getDay(), t:trafficAt(now), est:+x.raw.toFixed(2), shown:x.r ? rangeTxt(x.r) : '', n:x.a.n};
 }
 // Our estimate for one product of an app on the current trip, before any correction.
 function estFor(a, name) {
@@ -743,7 +756,7 @@ function estFor(a, name) {
 }
 function openAsk(q, title) {
   $('askH').textContent = title || `كم السعر اللي طلع لك في ${q.n}؟`;
-  $('askS').textContent = `${q.product}. وفِّر قدّر ${q.shown} ريال.`;
+  $('askS').textContent = q.shown ? `${q.product}. وفِّر قدّر ${q.shown} ريال تقريباً.` : `${q.product}. ما عندنا سعر له للحين، وسعرك يساعد الكل.`;
   $('askP').value = ''; $('shotOut').innerHTML = ''; $('shotIn').value = ''; ui.shot = null;
   $('askD').dataset.q = JSON.stringify(q); $('askD').showModal();
 }
@@ -771,11 +784,11 @@ addEventListener('focus', askPrice);
 // Share this comparison: a link that opens the same trip (see tripFromLink at the bottom).
 $('shareTrip').addEventListener('click', async () => {
   const a = ui.from, b = ui.to; if (!a || !b) return;
-  const cheapest = ui.list && ui.list.slice().sort((x, y) => x.p - y.p)[0];
+  const cheapest = ui.list && ui.list.filter(x => x.r).sort((x, y) => x.p - y.p)[0];
   const u = new URL(SITE);
   u.search = new URLSearchParams({from:`${a.lat.toFixed(5)},${a.lon.toFixed(5)}`, fn:a.name === ME ? 'نقطة الانطلاق' : a.name,
     to:`${b.lat.toFixed(5)},${b.lon.toFixed(5)}`, tn:b.name, src:'share'}).toString();
-  const text = `مشوار ${b.name}` + (cheapest ? `: أرخص خيار تقريباً ${Math.round(cheapest.p)} ريال (${cheapest.name}).` : '.') + ' قارن بنفسك في وفِّر:';
+  const text = `مشوار ${b.name}` + (cheapest ? `: أرخص خيار تقريباً ${rangeTxt(cheapest.r)} ريال (${cheapest.name}).` : '.') + ' قارن بنفسك في وفِّر:';
   try { if (navigator.share) { await navigator.share({title:'وفِّر', text, url:u.href}); return; } } catch (e) { if (e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(text + ' ' + u.href); toast('نسخنا الرابط، الصقه لمن تبي'); } catch (e) { toast(u.href); }
 });
