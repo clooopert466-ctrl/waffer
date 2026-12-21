@@ -184,3 +184,8 @@ dialog.ask input{margin-top:10px;font-size:20px;font-weight:700;text-align:cente
 .askbar.pulse{animation:pulse 1.6s ease-out}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgb(35 0 100/.45)}100%{box-shadow:0 0 0 14px rgb(35 0 100/0)}}
 @media(prefers-reduced-motion:reduce){.askbar.pulse,.res button.flash{animation:none}}
+/* calmer results */
+.trip{align-items:center}
+.refresh{min-height:30px;width:30px;padding:0;border-radius:50%;font-size:15px;margin-inline-start:auto}
+.trip .warn{flex-basis:auto;padding:2px 10px;font-size:12px}
+.res button{padding:12px 4px}

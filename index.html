@@ -69,13 +69,13 @@
    <button type="button" data-c="2" aria-pressed="false">راحة</button>
    <button type="button" data-c="3" aria-pressed="false">فاخرة</button>
    <button type="button" data-c="4" aria-pressed="false">عائلية</button>
-   <button type="button" data-c="x" aria-pressed="false">أخرى</button>
+   <button type="button" data-c="x" id="clsX" class="hide" aria-pressed="false">أخرى</button>
   </div>
   <p id="trip" class="trip"></p>
   <ul id="res" class="res"></ul>
   <button type="button" id="shareTrip" class="linkB">↗ شارك هذي المقارنة مع أحد</button>
-  <button type="button" id="shotLink" class="linkB">عندك لقطة شاشة لأسعار التطبيق؟ صحّح الأسعار منها</button>
-  <p class="note">الأسعار تقريبية، والسعر النهائي داخل التطبيق. وفِّر غير تابع لأي تطبيق توصيل.</p>
+  <button type="button" id="shotLink" class="hide">لقطة شاشة</button>
+  <p class="note">السعر النهائي داخل التطبيق. وفِّر غير تابع لأي تطبيق توصيل.</p>
   <div id="book" class="book hide"><form id="askBar" class="askbar hide" role="group" aria-labelledby="askBarT"><div class="askTop"><span id="askBarT"></span><button type="button" id="askBarX" class="x" aria-label="إغلاق">✕</button></div><div class="askRow"><input id="askIn" type="text" inputmode="decimal" autocomplete="off" placeholder="مثلاً 25.91" aria-label="السعر بالريال"><span class="cur">ر.س</span><button type="submit" class="up">حدّث السعر</button><button type="button" id="askShot" class="shot" aria-label="ارفع لقطة شاشة">📷</button></div></form><a id="bookGo" class="pri" target="_blank" rel="noopener">اطلب</a></div>
  </div>
 </section>

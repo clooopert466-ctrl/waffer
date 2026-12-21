@@ -549,8 +549,8 @@ const ago = at => { const m = (Date.now() - at) / 6e4; return m < 1 ? 'الحي�
 function srcBadge(x) {
   if (x.exact) return `<small class="ok">✓ من أسعارك · ${ago(x.exact.at)}</small>`;
   if (x.src === 'mine') { const at = st.pfAt && st.pfAt[`${ui.city || 'other'}|${x.a.id}|${x.name}`]; return `<small class="ok">✓ من أسعارك${at ? ' · ' + ago(at) : ''}</small>`; }
-  if (x.src === 'crowd') return '<small class="ok">✓ مُحدّث من المستخدمين · آخر 45 يوم</small>';
-  return x.r ? '<small class="est">تقديري</small>' : '';
+  if (x.src === 'crowd') return '<small class="ok">✓ من أسعار الناس</small>';
+  return '';
 }
 const priceHtml = x => !x.r ? '<small class="unk">السعر داخل التطبيق</small>'
   : x.exact ? `<bdi dir="ltr">${x.p.toFixed(2)}</bdi><small>ر.س</small>`
@@ -578,13 +578,15 @@ function drawResults() {
   const R = ui.route; if (!R) return;
   const t = trafficAt(ui.when || new Date());
   const mins = R.mins * SLOW[t];
-  const facts = [`<span><b>${R.km.toFixed(1)}</b> كم</span>`, `<span><b>${Math.round(mins)}</b> دقيقة</span>`, `<span>الشارع <b>${TRAFFIC[t]}</b></span>`];
+  // Kept short: distance and time, plus traffic only when it is not normal.
+  const facts = [`<span><b>${R.km.toFixed(1)}</b> كم · <b>${Math.round(mins)}</b> دقيقة</span>`];
+  if (t === 1) facts.push('<span>الشارع زحمة</span>');
   if (ui.when) facts.push(`<span>${esc(ui.when.toLocaleString('ar-SA-u-nu-latn', {weekday:'long', hour:'numeric', minute:'2-digit'}))}</span>`);
   if (!R.real) facts.push('<span>مسافة تقديرية</span>');
   // Rush hour: the apps raise prices on their own when cars are few, so say the price can move.
-  if (t === 2) facts.push(`<span class="warn">⚡ وقت ذروة${ui.city === 'riyadh' ? ' في الرياض' : ''}: السعر ممكن يرتفع داخل التطبيق</span>`);
+  if (t === 2) facts.push('<span class="warn">⚡ وقت ذروة، السعر ممكن يرتفع</span>');
   ui.updated = ui.updated || Date.now();
-  facts.push(`<span class="upd">آخر تحديث ${hm(new Date(ui.updated))} <button type="button" id="refresh" class="refresh" aria-label="حدّث الأسعار">↻ حدّث</button></span>`);
+  facts.push(`<button type="button" id="refresh" class="refresh" aria-label="حدّث الأسعار، آخر تحديث ${hm(new Date(ui.updated))}">↻</button>`);
   $('trip').innerHTML = facts.join('');
   const fc = filterCount(); $('fcount').textContent = fc; $('fcount').classList.toggle('hide', !fc);
   const zf = zoneF();
@@ -617,19 +619,18 @@ function drawResults() {
   if (ui.sort === 'fast') list.sort((x, y) => unk(x) - unk(y) || etaMid(x) - etaMid(y) || x.p - y.p);
   else list.sort((x, y) => unk(x) - unk(y) || x.p - y.p);
   markWhy(list);
-  const start0 = ui.when || new Date();
-  const wait = x => `السيارة توصلك خلال <bdi dir="ltr">${x.eta.lo}-${x.eta.hi}</bdi> د${x.eta.real ? '' : ' تقريباً'}`;
-  const arr = x => `توصل الوجهة ${hm(new Date(start0.getTime() + (etaMid(x) + mins) * 6e4))}`;
+  const wait = x => `توصلك خلال <bdi dir="ltr">${x.eta.lo}-${x.eta.hi}</bdi> د`;
   if (ui.keep) { const j = list.findIndex(x => x.a.id === ui.keep.app && x.name === ui.keep.product); if (j >= 0) ui.sel = j; ui.keep = null; }
   if (!(ui.sel < list.length)) ui.sel = 0;
   if (!list.length) { $('res').innerHTML = '<li class="empty">ما فيه خيار يناسب الفلاتر. خفّف الفلاتر عشان تطلع لك خيارات.</li>'; updBook(); chips(); return; }
   $('res').innerHTML = list.map((x, j) => `<li><button type="button" data-i="${j}" aria-pressed="${j === ui.sel}"${x.flash ? ' class="flash"' : ''}>
       <span class="av" style="background:${x.a.c}">${x.a.n.charAt(0)}</span>
-      <span><span class="nm">${x.name}${x.why.map(w => `<span class="why">${w}</span>`).join('')}</span><span class="sub"><span>${wait(x)}</span><span>${arr(x)}</span><span>👤 <bdi dir="ltr">${SEATS[x.c]}</bdi></span></span></span>
+      <span><span class="nm">${x.name}${x.why[0] === 'الأرخص' ? '<span class="why">الأرخص</span>' : ''}</span><span class="sub"><span>${wait(x)}</span>${x.c === 4 ? `<span>👤 <bdi dir="ltr">${SEATS[x.c]}</bdi></span>` : ''}</span></span>
       <span class="pr">${priceHtml(x)}${srcBadge(x)}</span>
     </button></li>`).join('');
   updBook(); chips();
   saveLast();
+  $('clsX').classList.toggle('hide', !st.custom.length);
 }
 $('trip').addEventListener('click', e => { if (e.target.closest('#refresh')) refresh(); });
 // Fresh prices without leaving the screen: newest shared corrections and the current time, same trip.
