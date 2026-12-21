@@ -74,7 +74,7 @@
   <button type="button" id="shareTrip" class="linkB">↗ شارك هذي المقارنة مع أحد</button>
   <button type="button" id="shotLink" class="linkB">عندك لقطة شاشة لأسعار التطبيق؟ صحّح الأسعار منها</button>
   <p class="note">الأسعار تقريبية، والسعر النهائي داخل التطبيق. وفِّر غير تابع لأي تطبيق توصيل.</p>
-  <div id="book" class="book hide"><a id="bookGo" class="pri" target="_blank" rel="noopener">اطلب</a></div>
+  <div id="book" class="book hide"><div id="askBar" class="askbar hide" role="status"><span id="askBarT"></span><button type="button" id="askBarGo">✍️ اكتب السعر</button><button type="button" id="askBarX" class="x" aria-label="إغلاق">✕</button></div><a id="bookGo" class="pri" target="_blank" rel="noopener">اطلب</a></div>
  </div>
 </section>
 
@@ -90,7 +90,7 @@
 
 <dialog id="askD" class="ask">
  <form method="dialog">
-  <h3 id="askH"></h3>
+  <h3 id="askH" tabindex="-1" autofocus></h3>
   <p id="askS" class="sub"></p>
   <input id="askP" type="number" inputmode="decimal" min="1" step="0.01" placeholder="السعر بالريال" aria-label="السعر بالريال">
   <label class="shotB"><input id="shotIn" type="file" accept="image/*" hidden>📷 أو ارفع لقطة شاشة الأسعار</label>

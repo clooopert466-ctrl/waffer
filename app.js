@@ -366,6 +366,7 @@ function openSearch(which) {
   setTimeout(() => $('q').focus(), 50);
 }
 function goHome() {
+  hideAskBar();
   ui.to = null; ui.route = null; ui.editing = 'to'; ui.saveAs = null;
   if (ui.me) ui.from = ui.me;
   for (const m of [mFrom, mTo]) if (m) m.remove();
@@ -449,6 +450,7 @@ async function roadRoute(a, b) {
 
 let routeSeq = 0;
 async function route() {
+  hideAskBar();
   const a = ui.from, b = ui.to; if (!a || !b) return;
   screen('route');
   $('fromT').textContent = a.name; $('toT').textContent = b.name;
@@ -714,8 +716,23 @@ function openAsk(q, title) {
 }
 function askPrice() {
   const q = ui.ask; if (!q || document.hidden || Date.now() - q.at < 4000 || Date.now() - q.at > 3 * 3600e3) return;
-  ui.ask = null; openAsk(q);
+  ui.ask = null;
+  // Asked once per trip and app, even if the person comes back several times while comparing.
+  const k = `${q.km}|${q.app}`; ui.asked = ui.asked || new Set(); if (ui.asked.has(k)) return; ui.asked.add(k);
+  showAskBar(q);
 }
+// A small bar above the order button instead of a pop-up: it covers nothing and opens no keyboard until tapped,
+// and goes away by itself after a while.
+function showAskBar(q) {
+  if (!document.body.classList.contains('s-route')) return;
+  $('askBarT').textContent = `كم طلع سعر ${q.n}؟`;
+  $('askBar').dataset.q = JSON.stringify(q);
+  $('askBar').classList.remove('hide');
+  clearTimeout(showAskBar.h); showAskBar.h = setTimeout(hideAskBar, 30000);
+}
+function hideAskBar() { clearTimeout(showAskBar.h); $('askBar').classList.add('hide'); }
+$('askBarGo').addEventListener('click', () => { const q = JSON.parse($('askBar').dataset.q || 'null'); hideAskBar(); if (q) openAsk(q); });
+$('askBarX').addEventListener('click', hideAskBar);
 document.addEventListener('visibilitychange', askPrice);
 addEventListener('focus', askPrice);
 // Share this comparison: a link that opens the same trip (see tripFromLink at the bottom).
