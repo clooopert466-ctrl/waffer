@@ -19,8 +19,9 @@ const BASE = [
   // Bolt 16 / Priority 19 / Wait & Save 15 / Comfort 19 / XL 23; Jeeny Economy 15.75 / Lady 22.49;
   // Kaiian Small 16 / Medium 27 / Family 36; SAMA Eco Lite 11.95 / Priority 15.93.
   // One trip each: the per-km rate is a guess shared with the others; people's reports correct it.
-  {id:'bolt',   n:'بولت', c:'#1a9e63', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], [1.19,0], [1.19,0], null, [1.44,0]],
-   p:['Bolt','Bolt أولوية','Bolt راحة','','Bolt XL'], sv:[['Bolt انتظر ووفر', 0.94]]},
+  // Bolt Premium seen at 29 and 39 when Bolt was 16-19: about 1.9×.
+  {id:'bolt',   n:'بولت', c:'#1a9e63', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], [1.19,0], [1.19,0], [1.9,0], [1.44,0]],
+   p:['Bolt','Bolt أولوية','Bolt راحة','Bolt Premium','Bolt XL'], sv:[['Bolt انتظر ووفر', 0.94]]},
   {id:'jeeny',  n:'جيني', c:'#f5a300', r:{b:0, k:1.302, m:0.15, min:9},  mu:[[1,0], null, null, null, null],
    p:['جيني اقتصادية','','','',''], sv:[['جيني ليدي', 1.43]]},
   {id:'kaiian', n:'كيان', c:'#5b2d8e', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], null, [1.69,0], null, [2.25,0]],
@@ -494,8 +495,10 @@ function rideHref(x) {
     `&dropoff[latitude]=${b.lat}&dropoff[longitude]=${b.lon}&dropoff[nickname]=${encodeURIComponent(b.name)}&dropoff[formatted_address]=${encodeURIComponent(b.name)}`;
   if (!s) return '';
   // Bolt on iPhone: its old Taxify link opens a booking with the destination filled in (checked on the owner's
-  // iPhone, Dec 2026). The pickup is the phone's current location.
-  if (IOS && x.a.id === 'bolt') return `taxify://action/bookaride?pickup=my_location&dropoff_latitude=${b.lat}&dropoff_longitude=${b.lon}&dropoff_title=${encodeURIComponent(b.name)}`;
+  // iPhone, Dec 2026), and takes a chosen pickup point the same way (pickup_latitude/_longitude/_title, also checked).
+  if (IOS && x.a.id === 'bolt') return 'taxify://action/bookaride?' +
+    (a && a.name !== ME ? `pickup_latitude=${a.lat}&pickup_longitude=${a.lon}&pickup_title=${encodeURIComponent(a.name)}` : 'pickup=my_location') +
+    `&dropoff_latitude=${b.lat}&dropoff_longitude=${b.lon}&dropoff_title=${encodeURIComponent(b.name)}`;
   if (IOS) return s.scheme || s.ios;
   // Android: open the installed app by its package name; Chrome falls back to the Play Store page if it is missing.
   return s.pkg ? `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${s.pkg};S.browser_fallback_url=${encodeURIComponent(s.android)};end` : s.android;
@@ -798,7 +801,7 @@ const NAMES = {
   uber:[[/saver/i, 'UberX Saver'], [/xl/i, 'UberXL'], [/الانتظار|wait/i, 'Uber Wait & Save'], [/كومفورت|comfort/i, 'Uber Comfort'],
         [/أولوية|اولوية|priority/i, 'أوبر أولوية'], [/black|بلاك/i, 'Uber Black'], [/uberx|uber x/i, 'UberX']],
   careem:[[/توفير|budget/i, 'كريم Go توفير'], [/الكبيرة|max|big/i, 'كريم Max'], [/business|أعمال/i, 'كريم Business'], [/comfort|راحة/i, 'كريم Comfort'], [/الأساسية|الاساسية|\bgo\b/i, 'كريم Go']],
-  bolt:[[/xl/i, 'Bolt XL'], [/انتظر|wait/i, 'Bolt انتظر ووفر'], [/أولوية|اولوية|priority/i, 'Bolt أولوية'], [/comfort|كومفورت|راحة/i, 'Bolt راحة'], [/bolt|economy|اقتصادي/i, 'Bolt']],
+  bolt:[[/xl/i, 'Bolt XL'], [/premium|بريميوم/i, 'Bolt Premium'], [/انتظر|wait/i, 'Bolt انتظر ووفر'], [/أولوية|اولوية|priority/i, 'Bolt أولوية'], [/comfort|كومفورت|راحة/i, 'Bolt راحة'], [/bolt|economy|اقتصادي/i, 'Bolt']],
   jeeny:[[/ليدي|lady/i, 'جيني ليدي'], [/اقتصادي|economy/i, 'جيني اقتصادية']],
   kaiian:[[/عائلي|family/i, 'كيان عائلية'], [/متوسط|medium/i, 'كيان متوسطة'], [/صغير|small/i, 'كيان صغيرة']],
   sama:[[/أولوية|اولوية|priority/i, 'سما أولوية'], [/إيكو|ايكو|eco/i, 'سما إيكو لايت']]
