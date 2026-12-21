@@ -119,6 +119,28 @@
  </form>
 </dialog>
 
+<dialog id="riderD" class="goD">
+ <form method="dialog">
+  <h3 tabindex="-1" autofocus>الراكب شخص ثاني</h3>
+  <p class="sub">الصق رابط موقعه من الواتساب أو قوقل ماب أو خرائط آبل.</p>
+  <input id="riderIn" type="text" inputmode="url" autocomplete="off" placeholder="الصق الرابط هنا" aria-label="رابط موقع الراكب">
+  <p id="riderMsg" class="msg" role="status"></p>
+  <div class="row"><button type="button" id="riderPaste" class="ghost">📋 الصق</button><button type="button" id="riderOk" class="pri">تم</button></div>
+  <p class="or">ما عندك موقعه؟</p>
+  <a id="riderAsk" class="wa" target="_blank" rel="noopener">اطلب موقعه بالواتساب</a>
+  <div class="row"><button type="button" id="riderMap" class="ghost">حدده على الخريطة</button><button value="cancel" class="ghost">رجوع</button></div>
+ </form>
+</dialog>
+
+<dialog id="shareMeD" class="goD">
+ <form method="dialog">
+  <h3 tabindex="-1" autofocus>أحد يبي يطلب لك مشوار 🚗</h3>
+  <p class="sub">اضغط الزر، ونجهّز لك رسالة واتساب فيها موقعك ترسلها له.</p>
+  <div class="row"><button type="button" id="shareMe" class="pri">📍 أرسل موقعي</button></div>
+  <div class="row"><button value="cancel" class="ghost">لا، شكراً</button></div>
+ </form>
+</dialog>
+
 <dialog id="schedD">
  <form method="dialog">
   <h3>جدولة مشوار</h3>

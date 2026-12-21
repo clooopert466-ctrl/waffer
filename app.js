@@ -308,7 +308,8 @@ const IC = {
   map: SVG('<path d="M9 3 3 5v16l6-2 6 2 6-2V3l-6 2zm0 2.2 6 2v11.6l-6-2z"/>'),
   pin: SVG('<path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/>')
 };
-const lic = e => IC[{'🏠':'home','💼':'work','🕘':'recent','◎':'me','🗺':'map'}[e] || (e ? 'pin' : 'recent')];
+IC.rider = SVG('<path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5z"/>');
+const lic = e => IC[{'🏠':'home','💼':'work','🕘':'recent','◎':'me','🗺':'map','👤':'rider'}[e] || (e ? 'pin' : 'recent')];
 
 function drawList(items, title, withMap) {
   ui.items = items;
@@ -334,6 +335,7 @@ function drawSugg() {
     st.work ? Object.assign({}, st.work, {name:'العمل', sub:st.work.addr || '', ic:'💼'}) : {name:'العمل', sub:'اضغط عشان تحفظه', ic:'💼', set:'work'}
   ];
   if (ui.editing === 'from' && ui.me) items.unshift(Object.assign({}, ui.me, {sub:'', ic:'◎'}));
+  if (ui.editing === 'from' && !ui.saveAs) items.unshift({name:'الراكب شخص ثاني؟', sub:'الصق موقعه، أو اطلبه منه بالواتساب', ic:'👤', rider:1});
   if (L) items.unshift({name:`↻ آخر مقارنة: ${L.to.name}`, sub:`من ${L.from.name}` + (L.best ? ` · كان أرخص خيار ${L.best.t}` : '') + ` · ${ago(L.at)}`, ic:'🕘', last:L});
   st.recent.slice(0, 6).forEach(x => items.push(Object.assign({}, x, {ic:'🕘'})));
   const rn = new Set(st.recent.map(x => x.name));
@@ -777,7 +779,9 @@ $('q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefa
 $('list').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.map) { ui.mapPick = true; screen(ui.route ? 'route' : 'home'); toast(ui.editing === 'from' ? 'اضغط على الخريطة: من وين' : 'اضغط على الخريطة: وين تبي تروح'); return; }
-  pick(ui.items[+b.dataset.i]);
+  const it = ui.items[+b.dataset.i];
+  if (it && it.rider) { openRider(); return; }
+  pick(it);
 });
 map.on('click', e => { if (!ui.mapPick) return; ui.mapPick = false; pick({name:ONMAP, lat:e.lngLat.lat, lon:e.lngLat.lng}); });
 $('back').addEventListener('click', goHome);
@@ -1087,6 +1091,57 @@ loadCrowd();
 $('cancel').addEventListener('click', e => { e.preventDefault(); $('q').value = ''; $('q').blur(); ui.saveAs = null; ui.mapPick = false; screen(ui.route ? 'route' : 'home'); drawSugg(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('s-search')) { $('q').blur(); ui.saveAs = null; screen(ui.route ? 'route' : 'home'); } });
 
+// ---------- the rider is someone else ----------
+// Their location comes from a pasted map link or coordinates (Google Maps, Apple Maps, a Waffer link, "24.7, 46.6"),
+// or they send it themselves: we make a WhatsApp message with a link; on their phone it asks for the location and
+// makes a WhatsApp reply with a Waffer link that opens with their location as the pickup.
+const RIDER = 'موقع الراكب';
+function parseLoc(t) {
+  t = String(t || '').replace(/\+/g, ' '); try { t = decodeURIComponent(t); } catch (e) {}
+  t = toLatin(t);
+  const ok = (a, b) => (a = +a, b = +b, a >= 16 && a <= 33 && b >= 34 && b <= 56) ? {lat:a, lon:b} : null;
+  const pats = [/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/, /[?&](?:q|ll|query|daddr|saddr|sll|from|to|center)=(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/,
+    /@(-?\d+\.\d+),(-?\d+\.\d+)/, /(-?\d{1,2}\.\d{3,})\s*[,،]\s*(-?\d{1,3}\.\d{3,})/];
+  for (const re of pats) { const m = t.match(re); const p = m && ok(m[1], m[2]); if (p) return p; }
+  return null;
+}
+function openRider() {
+  $('riderIn').value = ''; $('riderMsg').textContent = '';
+  $('riderD').showModal();
+}
+function useRider(txt) {
+  const p = parseLoc(txt);
+  if (p) {
+    $('riderD').close();
+    ui.from = {name:RIDER, lat:p.lat, lon:p.lon}; ui.editing = 'to';
+    if (ui.to) route(); else { openSearch('to'); toast('تمام، الحين اختر وين يروح الراكب'); }
+    return true;
+  }
+  $('riderMsg').textContent = /goo\.gl|maps\.app|g\.co\//.test(txt)
+    ? 'هذا رابط مختصر وما نقدر نقراه. اطلب الموقع بالواتساب من الزر تحت، أو حدده على الخريطة.'
+    : 'ما لقيت موقع في النص. الصق رابط الموقع كامل، أو اطلبه بالواتساب.';
+  return false;
+}
+$('riderPaste').addEventListener('click', async () => {
+  try { const t = await navigator.clipboard.readText(); $('riderIn').value = t; useRider(t); }
+  catch (e) { $('riderIn').focus(); $('riderMsg').textContent = 'الصق الرابط في المربع واضغط «تم».'; }
+});
+$('riderOk').addEventListener('click', e => { e.preventDefault(); useRider($('riderIn').value); });
+$('riderAsk').href = 'https://wa.me/?text=' + encodeURIComponent('أبي أطلب لك مشوار 🚗 افتح الرابط وأرسل لي موقعك: ' + SITE + '?ask=1');
+$('riderAsk').addEventListener('click', () => track('promo_copy', {what:'ask_location'}));
+$('riderMap').addEventListener('click', () => { $('riderD').close(); ui.mapPick = true; screen(ui.route ? 'route' : 'home'); toast('اضغط على الخريطة: وين الراكب'); });
+// On the rider's phone (?ask=1): one button that reads their location and makes the WhatsApp reply.
+function riderShare() {
+  $('shareMeD').showModal();
+  $('shareMe').onclick = () => {
+    $('shareMe').textContent = 'نحدد موقعك…';
+    navigator.geolocation.getCurrentPosition(p => {
+      const u = `${SITE}?from=${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}&fn=${encodeURIComponent(RIDER)}&src=rider`;
+      location.href = 'https://wa.me/?text=' + encodeURIComponent('هذا موقعي للمشوار 📍 ' + u);
+    }, () => { $('shareMe').textContent = '📍 أرسل موقعي'; toast('اسمح بالموقع عشان نقدر نرسله'); }, {enableHighAccuracy:true, timeout:15000});
+  };
+}
+
 // start. A link can carry a trip: ?to=lat,lon&tn=name[&from=lat,lon&fn=name] (used by the route pages in r/).
 screen('home'); drawSugg();
 (function tripFromLink() {
@@ -1094,8 +1149,11 @@ screen('home'); drawSugg();
     const [lat, lon] = (v || '').split(',').map(Number);
     return lat >= 16 && lat <= 33 && lon >= 34 && lon <= 56 ? {name:(n || ONMAP).slice(0, 80), lat, lon} : null;
   };
-  const to = pt(q.get('to'), q.get('tn')); if (!to) return;
-  ui.to = to; ui.from = pt(q.get('from'), q.get('fn'));
+  if (q.get('ask')) { riderShare(); return; }
+  const to = pt(q.get('to'), q.get('tn')), from = pt(q.get('from'), q.get('fn'));
+  // Only a pickup (the rider sent their location): ask where they are going.
+  if (!to) { if (from) { ui.from = from; openSearch('to'); toast('موقع الراكب جاهز، اختر وين يروح'); } return; }
+  ui.to = to; ui.from = from;
   if (ui.from) route(); else { ui.editing = 'from'; }
 })();
 locate(true);
