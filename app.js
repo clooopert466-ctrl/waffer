@@ -11,18 +11,22 @@ const BASE = [
   // UberXL 25.98/182.99 against UberX 16.95-17.96/159.94. Black has no Abha data: estimate.
   {id:'uber',   n:'أوبر', c:'#111111', r:{b:-1.2, k:1.622, m:0.15, min:10}, mu:[[1,0], [1.063,3], [1.12,0.9], [1.8,5], [1.098,7.4]],
    p:['UberX','أوبر أولوية','Uber Comfort','Uber Black','UberXL'], sv:[['Uber Wait & Save', 0.79], ['UberX Saver', 0.85]]},
-  // Careem Max 25.02 vs Go 16.39 on the short trip. Business is Careem's top class: estimate.
-  {id:'careem', n:'كريم', c:'#2fb35b', r:{b:-5.4, k:1.874, m:0.15, min:10}, mu:[[1,0], null, null, [1.6,0], [1.53,0]],
-   p:['كريم Go','','','كريم Business','كريم Max'], sv:[['كريم Go توفير', 0.86]]},
-  {id:'bolt',   n:'بولت', c:'#1a9e63', r:{b:0, k:1.402, m:0.15, min:9},  mu:[[1,0], null, [1.2,0], null, [1.5,0]],
-   p:['Bolt','','Bolt Comfort','','Bolt XL']},
-  {id:'jeeny',  n:'جيني', c:'#f5a300', r:{b:0, k:1.5,   m:0.15, min:9},  mu:[[1,0], null, [1.25,0], null, [1.5,0]],
-   p:['جيني اقتصادي','','جيني مميز','','جيني عائلي']},
-  // Saudi apps added at the owner's request. No real fares yet: priced like Jeeny until people log what they paid.
-  {id:'kaiian', n:'كيان', c:'#5b2d8e', r:{b:0, k:1.5,   m:0.15, min:9},  mu:[[1,0], null, [1.25,0], null, [1.5,0]],
-   p:['كيان اقتصادي','','كيان مميز','','كيان عائلي']},
-  {id:'sama',   n:'سما',  c:'#0a84c6', r:{b:0, k:1.5,   m:0.15, min:9},  mu:[[1,0], null, [1.25,0], null, [1.5,0]],
-   p:['سما اقتصادي','','سما مميز','','سما عائلي']}
+  // Careem on the same short trip (10.6 km, 13 min): Go 16.39 and 17.93, Budget 14.05 and 13.95, Comfort 20.98,
+  // Max 25.02. Business is Careem's top class: estimate.
+  {id:'careem', n:'كريم', c:'#2fb35b', r:{b:-4.65, k:1.874, m:0.15, min:10}, mu:[[1,0], null, [1.17,0], [1.6,0], [1.46,0]],
+   p:['كريم Go','','كريم Comfort','كريم Business','كريم Max'], sv:[['كريم Go توفير', 0.816]]},
+  // Bolt, Jeeny, Kaiian and SAMA fitted to one real set of fares each on that trip (Dec 2026, night, no surge):
+  // Bolt 16 / Priority 19 / Wait & Save 15 / Comfort 19 / XL 23; Jeeny Economy 15.75 / Lady 22.49;
+  // Kaiian Small 16 / Medium 27 / Family 36; SAMA Eco Lite 11.95 / Priority 15.93.
+  // One trip each: the per-km rate is a guess shared with the others; people's reports correct it.
+  {id:'bolt',   n:'بولت', c:'#1a9e63', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], [1.19,0], [1.19,0], null, [1.44,0]],
+   p:['Bolt','Bolt أولوية','Bolt راحة','','Bolt XL'], sv:[['Bolt انتظر ووفر', 0.94]]},
+  {id:'jeeny',  n:'جيني', c:'#f5a300', r:{b:0, k:1.302, m:0.15, min:9},  mu:[[1,0], null, null, null, null],
+   p:['جيني اقتصادية','','','',''], sv:[['جيني ليدي', 1.43]]},
+  {id:'kaiian', n:'كيان', c:'#5b2d8e', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], null, [1.69,0], null, [2.25,0]],
+   p:['كيان صغيرة','','كيان متوسطة','','كيان عائلية']},
+  {id:'sama',   n:'سما',  c:'#d6338a', r:{b:0, k:0.943, m:0.15, min:7},  mu:[[1,0], [1.33,0], null, null, null],
+   p:['سما إيكو لايت','سما أولوية','','','']}
 ];
 // Only Uber documents a link that opens a trip with the destination filled in.
 // For the others there is no official link: we copy the destination and open the app's store page
@@ -788,11 +792,11 @@ function ocr() {
 const NAMES = {
   uber:[[/saver/i, 'UberX Saver'], [/xl/i, 'UberXL'], [/الانتظار|wait/i, 'Uber Wait & Save'], [/كومفورت|comfort/i, 'Uber Comfort'],
         [/أولوية|اولوية|priority/i, 'أوبر أولوية'], [/black|بلاك/i, 'Uber Black'], [/uberx|uber x/i, 'UberX']],
-  careem:[[/توفير|budget/i, 'كريم Go توفير'], [/الكبيرة|max|big/i, 'كريم Max'], [/business|أعمال/i, 'كريم Business'], [/الأساسية|الاساسية|\bgo\b/i, 'كريم Go']],
-  bolt:[[/xl/i, 'Bolt XL'], [/comfort|كومفورت|راحة/i, 'Bolt Comfort'], [/bolt|economy|اقتصادي/i, 'Bolt']],
-  jeeny:[[/عائلي|family/i, 'جيني عائلي'], [/مميز|premium/i, 'جيني مميز'], [/اقتصادي|economy/i, 'جيني اقتصادي']],
-  kaiian:[[/عائلي|family/i, 'كيان عائلي'], [/مميز|premium/i, 'كيان مميز'], [/اقتصادي|economy/i, 'كيان اقتصادي']],
-  sama:[[/عائلي|family/i, 'سما عائلي'], [/مميز|premium/i, 'سما مميز'], [/اقتصادي|economy/i, 'سما اقتصادي']]
+  careem:[[/توفير|budget/i, 'كريم Go توفير'], [/الكبيرة|max|big/i, 'كريم Max'], [/business|أعمال/i, 'كريم Business'], [/comfort|راحة/i, 'كريم Comfort'], [/الأساسية|الاساسية|\bgo\b/i, 'كريم Go']],
+  bolt:[[/xl/i, 'Bolt XL'], [/انتظر|wait/i, 'Bolt انتظر ووفر'], [/أولوية|اولوية|priority/i, 'Bolt أولوية'], [/comfort|كومفورت|راحة/i, 'Bolt راحة'], [/bolt|economy|اقتصادي/i, 'Bolt']],
+  jeeny:[[/ليدي|lady/i, 'جيني ليدي'], [/اقتصادي|economy/i, 'جيني اقتصادية']],
+  kaiian:[[/عائلي|family/i, 'كيان عائلية'], [/متوسط|medium/i, 'كيان متوسطة'], [/صغير|small/i, 'كيان صغيرة']],
+  sama:[[/أولوية|اولوية|priority/i, 'سما أولوية'], [/إيكو|ايكو|eco/i, 'سما إيكو لايت']]
 };
 const toLatin = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫]/g, '.');
 function priceOf(txt) {
@@ -806,7 +810,7 @@ async function readShot(file, appHint) {
   const lines = [];
   for (const b of data.blocks || []) for (const p of b.paragraphs) for (const l of p.lines) lines.push(l);
   const all = lines.map(l => l.text).join(' ');
-  const app = /uber/i.test(all) ? 'uber' : /careem|كريم/i.test(all) ? 'careem' : /bolt/i.test(all) ? 'bolt' : /jeeny|جيني/i.test(all) ? 'jeeny' : appHint;
+  const app = /uber/i.test(all) ? 'uber' : /careem|كريم/i.test(all) ? 'careem' : /bolt/i.test(all) ? 'bolt' : /jeeny|جيني/i.test(all) ? 'jeeny' : /kaiian|كيان/i.test(all) ? 'kaiian' : /\bsama\b|سما/i.test(all) ? 'sama' : appHint;
   const W = Math.max(...(data.blocks || []).map(b => b.bbox.x1), 300), seen = new Set(), rows = [];
   for (const l of lines) {
     const txt = l.text.replace(/[\u200e\u200f]/g, '').trim();
