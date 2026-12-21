@@ -75,3 +75,8 @@ select src, count(*) filter (where new)::int as people, count(*)::int as opening
 from public.visits where day > (now() at time zone 'Asia/Riyadh')::date - 30
 group by src order by people desc;
 revoke all on public.visits_daily, public.visits_sources from anon, authenticated;
+
+-- ---------- More cities (Makkah, Madinah, Dammam/Khobar/Dhahran) ----------
+alter table public.fares drop constraint if exists fares_city_check;
+alter table public.fares add constraint fares_city_check
+  check (city in ('riyadh','jeddah','makkah','madinah','dammam','abha','other'));

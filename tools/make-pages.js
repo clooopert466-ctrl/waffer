@@ -9,13 +9,18 @@ const grab = (start, end) => { const i = src.indexOf(start); const j = src.index
 const BASE = Function('return ' + grab('const BASE = ', '\n];'))();
 const PLACES = Function('return ' + grab('const PLACES = ', '\n]'))().map(([name, sub, lat, lon, ic]) => ({name, sub, lat, lon, ic}));
 const CITIES = Function('return ' + grab('const CITIES = ', '\n];'))();
-const CN = {riyadh:'الرياض', jeddah:'جدة', abha:'أبها وخميس مشيط'}, CS = {riyadh:'الرياض', jeddah:'جدة', abha:'أبها'};
+const CN = {riyadh:'الرياض', jeddah:'جدة', makkah:'مكة المكرمة', madinah:'المدينة المنورة', dammam:'الدمام والخبر والظهران', abha:'أبها وخميس مشيط'};
+const CS = {riyadh:'الرياض', jeddah:'جدة', makkah:'مكة', madinah:'المدينة', dammam:'الدمام', abha:'أبها'};
+// Trips between cities that many people take (both directions), by place name.
+const EXTRA = [['مطار الملك عبدالعزيز الدولي', 'المسجد الحرام'], ['مطار الملك عبدالعزيز الدولي', 'أبراج الساعة'],
+  ['جدة التاريخية (البلد)', 'المسجد الحرام'], ['محطة قطار الحرمين، السليمانية', 'المسجد الحرام']];
 const hav = (a, b) => { const R = 6371, d = x => x * Math.PI / 180, dl = d(b.lat - a.lat), dp = d(b.lon - a.lon);
   const h = Math.sin(dl / 2) ** 2 + Math.cos(d(a.lat)) * Math.cos(d(b.lat)) * Math.sin(dp / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 const cityOf = p => (CITIES.find(c => hav(c, p) < c.r) || {id:'other'}).id;
 const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const slug = t => t.replace(/[()،,]/g, ' ').trim().replace(/\s+/g, '-');
-const isAir = p => p.ic === '✈';
+// Hubs: each city's pages go to and from these (airports, and the two holy mosques).
+const isAir = p => p.ic === '✈' || p.name === 'المسجد الحرام' || p.name === 'المسجد النبوي';
 
 function prices(km, mins) {
   const out = [];
@@ -31,7 +36,12 @@ const pages = [];
 for (const c of CITIES) {
   const ps = PLACES.filter(p => cityOf(p) === c.id), air = ps.filter(isAir);
   for (const a of air) for (const b of ps) if (b !== a) for (const [f, t] of [[a, b], [b, a]])
-    pages.push({city:c.id, f, t, file:`${slug(CS[c.id])}-من-${slug(f.name)}-إلى-${slug(t.name)}.html`});
+    if (!pages.some(x => x.f === f && x.t === t)) pages.push({city:c.id, f, t, file:`${slug(CS[c.id])}-من-${slug(f.name)}-إلى-${slug(t.name)}.html`});
+}
+const byName = n => { const p = PLACES.find(x => x.name === n); if (!p) throw new Error('no place ' + n); return p; };
+for (const [x, y] of EXTRA) for (const [f, t] of [[byName(x), byName(y)], [byName(y), byName(x)]]) {
+  const c = cityOf(f);
+  pages.push({city:c, f, t, file:`${slug(CS[c])}-من-${slug(f.name)}-إلى-${slug(t.name)}.html`});
 }
 
 const css = `body{margin:0;font:17px/1.7 Cairo,system-ui,sans-serif;color:#111114;background:#fff}main{max-width:640px;margin:0 auto;padding:20px}
@@ -56,17 +66,18 @@ for (const pg of pages) {
   const {f, t} = pg, km = hav(f, t) * 1.3, mins = km < 8 ? km / 30 * 60 : 16 + (km - 8) / 60 * 60,  // city streets ~30 km/h, then highways ~60 km/h
     list = prices(km, mins);
   const lo = Math.round(list[0].p * 0.9), hi = Math.round(list[list.length - 1].p * 1.1);
+  const tc = cityOf(t), where = tc === pg.city || !CN[tc] ? `في ${CN[pg.city]}` : `بين ${CN[pg.city]} و${CN[tc]}`;
   const title = `كم سعر مشوار من ${f.name} إلى ${t.name}؟ | وفِّر`;
-  const desc = `سعر مشوار من ${f.name} إلى ${t.name} في ${CN[pg.city]} تقريباً بين ${lo} و ${hi} ريال. قارن أوبر وكريم وبولت وجيني وكيان وسما، بدون حساب.`;
+  const desc = `سعر مشوار من ${f.name} إلى ${t.name} ${where} تقريباً بين ${lo} و ${hi} ريال. قارن أوبر وكريم وبولت وجيني وكيان وسما، بدون حساب.`;
   const go = `../?from=${f.lat},${f.lon}&fn=${encodeURIComponent(f.name)}&to=${t.lat},${t.lon}&tn=${encodeURIComponent(t.name)}&src=seo`;
-  const rel = pages.filter(x => x !== pg && x.city === pg.city && (x.f === f || x.t === t)).slice(0, 8);
+  const rel = pages.filter(x => x !== pg && (x.f === f || x.t === t || x.f === t)).slice(0, 8);
   // FAQ structured data, so Google can show the answer under the result.
   const ld = {'@context':'https://schema.org', '@type':'FAQPage', mainEntity:[{'@type':'Question',
     name:`كم سعر مشوار من ${f.name} إلى ${t.name}؟`,
     acceptedAnswer:{'@type':'Answer', text:`تقريباً بين ${lo} و ${hi} ريال للمشوار العادي حسب التطبيق والوقت، والمسافة حوالي ${km.toFixed(0)} كم.`}}]};
   fs.writeFileSync(path.join(outDir, pg.file), head(title, desc, url(pg.file)).replace('</head>', `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script></head>`) +
     `<h1>كم سعر مشوار من ${esc(f.name)} إلى ${esc(t.name)}؟</h1>
-<p>في ${CN[pg.city]}، سعر المشوار العادي تقريباً بين <b>${lo}</b> و <b>${hi}</b> ريال حسب التطبيق والوقت.</p>
+<p>${where}، سعر المشوار العادي تقريباً بين <b>${lo}</b> و <b>${hi}</b> ريال حسب التطبيق والوقت.</p>
 <div class="facts"><span>حوالي <b>${km.toFixed(0)}</b> كم</span><span>حوالي <b>${Math.round(mins)}</b> دقيقة بدون زحمة</span></div>
 <table>${list.map(x => `<tr><td>${esc(x.name)} <small>${esc(x.app)}</small></td><td>${Math.round(x.p * 0.9)}–${Math.round(x.p * 1.1)} ﷼</td></tr>`).join('')}</table>
 <a class="cta" href="${go}">شوف السعر المحدّث الحين في وفِّر</a>
@@ -74,9 +85,9 @@ for (const pg of pages) {
 ${rel.length ? `<h2>مشاوير قريبة</h2><ul>${rel.map(x => `<li><a href="${encodeURIComponent(x.file)}">من ${esc(x.f.name)} إلى ${esc(x.t.name)}</a></li>`).join('')}</ul>` : ''}
 <p><a href="./">كل المشاوير المشهورة</a></p>` + foot);
 }
-fs.writeFileSync(path.join(outDir, 'index.html'), head('أسعار مشاوير مشهورة في الرياض وجدة وأبها | وفِّر',
-  'كم سعر مشوار المطار؟ أسعار تقريبية لمشاوير مشهورة في الرياض وجدة وأبها وخميس مشيط، بين أوبر وكريم وبولت وجيني.', SITE + 'r/') +
-  `<h1>أسعار مشاوير مشهورة</h1><p>أسعار تقريبية من وإلى المطار في كل مدينة. اضغط أي مشوار عشان تشوف التفاصيل.</p>` +
+fs.writeFileSync(path.join(outDir, 'index.html'), head('أسعار مشاوير مشهورة في الرياض وجدة ومكة والمدينة والدمام وأبها | وفِّر',
+  'كم سعر مشوار المطار أو الحرم؟ أسعار تقريبية لمشاوير مشهورة في الرياض وجدة ومكة والمدينة والدمام وأبها، بين أوبر وكريم وبولت وجيني.', SITE + 'r/') +
+  `<h1>أسعار مشاوير مشهورة</h1><p>أسعار تقريبية من وإلى المطار (وفي مكة والمدينة من وإلى الحرم) في كل مدينة. اضغط أي مشوار عشان تشوف التفاصيل.</p>` +
   CITIES.map(c => `<h2>${CN[c.id]}</h2><ul>${pages.filter(p => p.city === c.id).map(p => `<li><a href="${encodeURIComponent(p.file)}">من ${esc(p.f.name)} إلى ${esc(p.t.name)}</a></li>`).join('')}</ul>`).join('') + foot);
 const day = new Date().toISOString().slice(0, 10);
 fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
