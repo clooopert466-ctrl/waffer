@@ -43,7 +43,6 @@ const SURGE = [1,1.15,1.4], TRAFFIC = ['عادي','زحمة','ذروة'];
 // How long until the car reaches you, in minutes [low, high]. Estimates only, until the user logs real waits.
 const ETA = {0:[3,7], 1:[2,5], 2:[5,10], 3:[7,14], 4:[6,12], saver:[6,14]};
 const NOM = 'https://nominatim.openstreetmap.org';
-const OSRM = 'https://router.project-osrm.org/route/v1/driving/';
 const ME = 'موقعي الحالي', ONMAP = 'نقطة على الخريطة';
 // Well-known places in Riyadh, Jeddah, Abha and Khamis Mushait. Coordinates from OpenStreetMap (Nominatim), Dec 2026.
 // Only the ones near the person show up as suggestions (see near()).
@@ -357,6 +356,65 @@ function trafficAt(dt) {
 }
 const hm = d => d.toLocaleTimeString('ar-SA-u-nu-latn', {hour:'numeric', minute:'2-digit'});
 
+// ---------- road distance ----------
+// Free public routers, tried in order, each given a few seconds: the OSRM run by FOSSGIS for openstreetmap.org,
+// the OSRM project's demo, then FOSSGIS's Valhalla. Road distance does not change with the hour, so each answer
+// is kept on the phone (last 300 trips) and reused. If none answers, a straight-line estimate is used and marked.
+const ROUTERS = [
+  {n:'fossgis-osrm', url:(a, b) => `https://routing.openstreetmap.de/routed-car/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=simplified&geometries=geojson`, read:osrmRead},
+  {n:'osrm-demo', url:(a, b) => `https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=simplified&geometries=geojson`, read:osrmRead},
+  {n:'valhalla', url:(a, b) => 'https://valhalla1.openstreetmap.de/route?json=' + encodeURIComponent(JSON.stringify({
+    locations:[{lat:a.lat, lon:a.lon}, {lat:b.lat, lon:b.lon}], costing:'auto', units:'kilometers', directions_type:'none'})), read:valhallaRead}
+];
+function osrmRead(d) {
+  const r = d && d.routes && d.routes[0]; if (!r) return null;
+  return {km:r.distance / 1000, mins:r.duration / 60, geo:r.geometry};
+}
+function valhallaRead(d) {
+  const t = d && d.trip; if (!t || !t.summary) return null;
+  const coords = t.legs && t.legs[0] && t.legs[0].shape ? poly6(t.legs[0].shape) : null;
+  return {km:t.summary.length, mins:t.summary.time / 60, geo:coords && coords.length > 1 ? {type:'LineString', coordinates:coords} : null};
+}
+// Google encoded polyline with 6 decimals (Valhalla's shape) → [[lon, lat], ...], thinned to at most ~400 points.
+function poly6(str) {
+  const out = []; let i = 0, lat = 0, lon = 0;
+  while (i < str.length) {
+    for (const k of [0, 1]) {
+      let shift = 0, res = 0, c;
+      do { c = str.charCodeAt(i++) - 63; res |= (c & 31) << shift; shift += 5; } while (c >= 32);
+      const v = res & 1 ? ~(res >> 1) : res >> 1;
+      if (k === 0) lat += v; else lon += v;
+    }
+    out.push([lon / 1e6, lat / 1e6]);
+  }
+  const step = Math.ceil(out.length / 400);
+  return step > 1 ? out.filter((_, j) => j % step === 0 || j === out.length - 1) : out;
+}
+const RKEY = 'waffer-routes';
+let RCACHE = {};
+try { RCACHE = JSON.parse(localStorage.getItem(RKEY) || '{}') || {}; } catch (e) {}
+const rk = (a, b) => [a.lat, a.lon, b.lat, b.lon].map(x => x.toFixed(3)).join(',');   // ~100 m
+function rsave(k, v) {
+  RCACHE[k] = Object.assign({at:Date.now()}, v);
+  const ks = Object.keys(RCACHE); if (ks.length > 300) ks.sort((x, y) => RCACHE[x].at - RCACHE[y].at).slice(0, ks.length - 300).forEach(x => delete RCACHE[x]);
+  try { localStorage.setItem(RKEY, JSON.stringify(RCACHE)); } catch (e) { RCACHE = {}; try { localStorage.removeItem(RKEY); } catch (e2) {} }
+}
+async function roadRoute(a, b) {
+  const k = rk(a, b), hit = RCACHE[k];
+  if (hit && Date.now() - hit.at < 30 * 864e5) return {km:hit.km, mins:hit.mins, geo:hit.geo, real:true};
+  for (const R of ROUTERS) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 4500);
+    try {
+      const res = await fetch(R.url(a, b), {signal:ctl.signal});
+      const v = res.ok ? R.read(await res.json()) : null;
+      if (v && v.km > 0 && v.mins > 0) { rsave(k, v); return Object.assign(v, {real:true}); }
+    } catch (e) {} finally { clearTimeout(timer); }
+  }
+  // Nobody answered: straight line × 1.3 for the road, ~30 km/h in town then ~60 km/h on highways.
+  const km = hav(a, b) * 1.3;
+  return {km, mins:km < 8 ? km / 30 * 60 : 16 + (km - 8), geo:null, real:false};
+}
+
 let routeSeq = 0;
 async function route() {
   const a = ui.from, b = ui.to; if (!a || !b) return;
@@ -366,12 +424,9 @@ async function route() {
   ui.sel = 0; ui.list = [];
   $('trip').textContent = 'نحسب الأسعار…'; $('book').classList.add('hide');
   $('res').innerHTML = '<li class="sk"></li>'.repeat(5);
-  let km = hav(a, b) * 1.35, mins = km / 35 * 60, geo = null, real = false;
-  try {
-    const d = await (await fetch(`${OSRM}${a.lon},${a.lat};${b.lon},${b.lat}?overview=simplified&geometries=geojson`)).json();
-    if (d.routes && d.routes[0]) { km = d.routes[0].distance / 1000; mins = d.routes[0].duration / 60; geo = d.routes[0].geometry; real = true; }
-  } catch (e) {}
+  const r = await roadRoute(a, b);
   if (seq !== routeSeq) return;
+  const {km, mins, geo, real} = r;
   ui.route = {km, mins, real, geo}; ui.city = cityOf(a);
   drawMap();
   drawResults();
@@ -502,7 +557,7 @@ function page(name) {
   } else if (name === 'about') {
     h = `<h2>عن وفِّر</h2><p>وفِّر يقارن سعر مشوارك التقريبي بين تطبيقات التوصيل ويرتبها من الأرخص.</p>
       <p>ما يحتاج حساب، وما يربط حساباتك في أي تطبيق، وكل بياناتك محفوظة في جوالك بس. الأسعار تقديرية، وتتحسن من الأسعار اللي يرسلها المستخدمين.</p><p>لما ترسل سعر، نرسل المدينة واسم التطبيق والفئة والمسافة ومدة المشوار والساعة والسعر بس. ما نرسل موقعك ولا أي شي يعرّف عنك.</p>
-      <p>نحسب عدد مرات فتح التطبيق ومن وين جا الزائر بس، بدون كوكيز وبدون أي بيانات شخصية.</p><p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط من OpenFreeMap وبيانات OpenStreetMap، والبحث من Photon (komoot) و Nominatim.</p><p>أوقات وصول السيارة تقديرية.</p>`;
+      <p>نحسب عدد مرات فتح التطبيق ومن وين جا الزائر بس، بدون كوكيز وبدون أي بيانات شخصية.</p><p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط من OpenFreeMap وبيانات OpenStreetMap، والبحث من Photon (komoot) و Nominatim، ومسافة الطريق من OSRM و Valhalla (FOSSGIS).</p><p>أوقات وصول السيارة تقديرية.</p>`;
   }
   $('pageB').innerHTML = h;
   $('page').showModal();
