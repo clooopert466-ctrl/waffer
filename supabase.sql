@@ -85,3 +85,17 @@ alter table public.fares add constraint fares_city_check
 alter table public.fares drop constraint if exists fares_app_check;
 alter table public.fares add constraint fares_app_check
   check (app in ('uber','careem','bolt','jeeny','kaiian','sama','ecoride'));
+
+-- Accuracy (optional, for the owner only: not granted to anon): how far our starting estimate (est) is from the
+-- price people saw (paid), per city, app and product, over the last 45 days. avg_pct > 0 means we estimate too low.
+-- Read it in Supabase → Table Editor → fare_accuracy, or: select * from public.fare_accuracy;
+create or replace view public.fare_accuracy as
+  select city, app, product, count(*) as n,
+         round(avg((paid - est) / est * 100)::numeric, 1)            as avg_pct,
+         round(avg(abs(paid - est) / est * 100)::numeric, 1)         as avg_abs_pct,
+         round(100.0 * avg((abs(paid - est) / est <= 0.15)::int), 0) as within_15_pct
+  from public.fares
+  where created_at > now() - interval '45 days'
+  group by city, app, product
+  order by n desc;
+revoke all on public.fare_accuracy from anon, authenticated;

@@ -46,6 +46,7 @@
  </div>
  <button type="button" id="swap" class="ic" aria-label="بدّل من وإلى">⇅</button>
  <button type="button" class="sched whenB" aria-label="وقت المشوار"><span aria-hidden="true">🕒</span> <span class="whenT">الحين</span> <span aria-hidden="true">▾</span></button>
+ <div id="ctxBar" class="ctxbar hide" role="status"><span id="ctxT"></span><button type="button" id="ctxX" class="x" aria-label="إغلاق">✕</button></div>
 </div>
 
 <section id="sheet" class="sheet">
@@ -75,7 +76,7 @@
   <button type="button" id="shareTrip" class="linkB">↗ شارك هذي المقارنة مع أحد</button>
   <button type="button" id="shotLink" class="linkB">عندك لقطة شاشة لأسعار التطبيق؟ صحّح الأسعار منها</button>
   <p class="note">الأسعار تقريبية، والسعر النهائي داخل التطبيق. وفِّر غير تابع لأي تطبيق توصيل.</p>
-  <div id="book" class="book hide"><div id="askBar" class="askbar hide" role="status"><span id="askBarT"></span><button type="button" id="askBarGo">✍️ اكتب السعر</button><button type="button" id="askBarX" class="x" aria-label="إغلاق">✕</button></div><a id="bookGo" class="pri" target="_blank" rel="noopener">اطلب</a></div>
+  <div id="book" class="book hide"><form id="askBar" class="askbar hide" role="group" aria-labelledby="askBarT"><div class="askTop"><span id="askBarT"></span><button type="button" id="askBarX" class="x" aria-label="إغلاق">✕</button></div><div class="askRow"><input id="askIn" type="text" inputmode="decimal" autocomplete="off" placeholder="مثلاً 25.91" aria-label="السعر بالريال"><span class="cur">ر.س</span><button type="submit" class="up">حدّث السعر</button><button type="button" id="askShot" class="shot" aria-label="ارفع لقطة شاشة">📷</button></div></form><a id="bookGo" class="pri" target="_blank" rel="noopener">اطلب</a></div>
  </div>
 </section>
 
@@ -85,6 +86,7 @@
  <button type="button" data-go="rates">تسعيرة التطبيقات</button>
  <button type="button" data-go="invite">ادعُ أصدقاءك</button>
  <a class="mlink" href="r/">أسعار مشاوير مشهورة</a>
+ <button type="button" data-go="accuracy">دقة الأسعار</button>
  <button type="button" data-go="about">عن وفِّر</button>
  <button type="button" data-go="close" class="ghost">إغلاق</button>
 </dialog>
@@ -106,6 +108,14 @@
   <p class="dest" id="goDest"></p>
   <ol class="steps"><li>في <b id="goApp"></b> اضغط <b>«إلى أين؟»</b></li><li>اضغط مطوّل ← <b>لصق</b></li></ol>
   <div class="row"><a id="goA" class="pri" rel="noopener"></a><button value="cancel" class="ghost">رجوع</button></div>
+ </form>
+</dialog>
+
+<dialog id="noD" class="goD">
+ <form method="dialog">
+  <h3 id="noH" tabindex="-1" autofocus></h3>
+  <p id="noS" class="sub"></p>
+  <div class="row"><a id="noStore" class="pri" target="_blank" rel="noopener"></a><button value="cancel" class="ghost">كمّل المقارنة</button></div>
  </form>
 </dialog>
 
@@ -142,6 +152,7 @@
 <div id="toast" class="toast" role="status"></div>
 
 <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin=""></script>
+<script src="pricing.js"></script>
 <script src="app.js"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>

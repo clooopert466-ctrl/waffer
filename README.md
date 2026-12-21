@@ -8,3 +8,12 @@
 - Not affiliated with any ride app.
 
 Static site: open `index.html` from any HTTPS host (GitHub Pages). Location needs HTTPS.
+
+## إعدادات التسعير
+كل أرقام التسعير في `pricing.js`: تسعيرة كل تطبيق وفئاته، ومعامل الزحمة، وأوقات الذروة لكل مدينة (الرياض وجدة وغيرها)، ومعاملات المناطق مثل المطارات.
+عدّل الملف، ثم شغّل `node tools/make-pages.js` عشان تتحدث صفحات المشاوير.
+
+## سجل الأحداث ودقة الأسعار
+الموقع يسجل الأحداث في الجوال بس، ويحتفظ بآخر 500 حدث: `click`، `app_store_open`، `promo_copy` (نسخ الوجهة أو رابط المشاركة)، `price_submitted`، `screenshot_uploaded`.
+افتح القائمة ← «دقة الأسعار» عشان تشوف الجدول أو تنزّله بصيغة JSON أو CSV. ومن الـ console تقدر تشغّل `wafferExport()`.
+للأسعار اللي أرسلها كل الناس، شوف view اسمه `fare_accuracy` في Supabase (صاحب المشروع بس يقدر يقراه، شوف supabase.sql).

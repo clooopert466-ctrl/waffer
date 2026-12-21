@@ -1,36 +1,7 @@
 // وفِّر: مقارنة أسعار المشاوير التقريبية. كل البيانات تبقى في جهاز المستخدم.
 {
-// Each app has three products (class 0 = standard, 1 = premium, 2 = XL) with price factors mu,
-// plus optional cheaper products in the standard class (sv: [[name, price factor], ...]).
-// Rates fitted to real fares seen in Abha (Dec 2026), Abha → Al Rashid Mall (10.6 km, 13 min) and
-// Abha → Mahayil (91.2 km, 88 min): UberX 17.95 / 159.94, UberX Saver 14.90 / 138.91, UberXL — / 182.99,
-// Wait & Save 13.90 / 128.92; Careem Go 16.39 / —, Budget 14.05 / 153.17, Max 25.02 / —; Bolt 16.00 / —.
-// Uber now within about ±3% on both trips. Careem's long trip is inferred from Budget. Bolt and Jeeny need more data.
-const BASE = [
-  // Uber factors fitted to real fares (short ~11 km and long ~91 km): Priority 20.98/172.98, Comfort 19.98-20.98/179.98,
-  // UberXL 25.98/182.99 against UberX 16.95-17.96/159.94. Black has no Abha data: estimate.
-  {id:'uber',   n:'أوبر', c:'#111111', q:'fit', r:{b:-1.2, k:1.622, m:0.15, min:10}, mu:[[1,0], [1.063,3], [1.12,0.9], [1.8,5], [1.098,7.4]],
-   p:['UberX','أوبر أولوية','Uber Comfort','Uber Black','UberXL'], sv:[['Uber Wait & Save', 0.79], ['UberX Saver', 0.85]]},
-  // Careem on the same short trip (10.6 km, 13 min): Go 16.39 and 17.93, Budget 14.05 and 13.95, Comfort 20.98,
-  // Max 25.02. Business is Careem's top class: estimate.
-  {id:'careem', n:'كريم', c:'#2fb35b', q:'fit', r:{b:-4.65, k:1.874, m:0.15, min:10}, mu:[[1,0], null, [1.17,0], [1.6,0], [1.46,0]],
-   p:['كريم Go','','كريم Comfort','كريم Business','كريم Max'], sv:[['كريم Go توفير', 0.816]]},
-  // Bolt, Kaiian, SAMA and Eco Ride fitted to one real set of fares each on that trip (Dec 2026, night, no surge):
-  // Bolt 16 / Priority 19 / Wait & Save 15 / Comfort 19 / XL 23; SAMA Economy 15.75 / Lady 22.49;
-  // Kaiian Small 16 / Medium 27 / Family 36; Eco Ride Eco Lite 11.95 / Priority 15.93. Jeeny: no real fares yet.
-  // One trip each: the per-km rate is a guess shared with the others; people's reports correct it.
-  // Bolt Premium seen at 29 and 39 when Bolt was 16-19: about 1.9×.
-  {id:'bolt',   n:'بولت', c:'#1a9e63', q:'one', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], [1.19,0], [1.19,0], [1.9,0], [1.44,0]],
-   p:['Bolt','Bolt أولوية','Bolt راحة','Bolt Premium','Bolt XL'], sv:[['Bolt انتظر ووفر', 0.94]]},
-  {id:'jeeny',  n:'جيني', c:'#7b3fa0', q:'none', r:{b:0, k:1.5,   m:0.15, min:9},  mu:[[1,0], null, [1.25,0], null, [1.5,0]],
-   p:['جيني اقتصادي','','جيني مميز','','جيني عائلي']},
-  {id:'kaiian', n:'كيان', c:'#5b2d8e', q:'one', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], null, [1.69,0], null, [2.25,0]],
-   p:['كيان صغيرة','','كيان متوسطة','','كيان عائلية']},
-  {id:'sama',   n:'سما',  c:'#c99a06', q:'one', r:{b:0, k:1.302, m:0.15, min:9},  mu:[[1,0], null, null, null, null],
-   p:['سما اقتصادية','','','',''], sv:[['سما ليدي', 1.43]]},
-  {id:'ecoride', n:'إيكو رايد', c:'#d6338a', q:'one', r:{b:0, k:0.943, m:0.15, min:7},  mu:[[1,0], [1.33,0], null, null, null],
-   p:['إيكو لايت','إيكو أولوية','','','']}
-];
+// Rates, traffic and peak hours live in pricing.js (one place to tune them).
+const PRICING = window.WAFFER_PRICING, BASE = PRICING.apps;
 // Uber documents a link that opens a trip with the destination filled in; Bolt's old Taxify link does the same on iPhone.
 // For the others there is no official link: we copy the destination and open the app's store page
 // (it shows "Open" when the app is installed).
@@ -47,7 +18,7 @@ const STORE = {
 const PAL = ['#7b61ff','#0099cc','#e0559b','#8a6d3b','#2e7d6b','#c2185b'];
 // Classes: 0 standard, 1 priority (faster pickup), 2 comfort, 3 luxury (Black), 4 family (XL).
 const CLS = ['عادي','أولوية','راحة','فاخرة','عائلية'], MULT = [[1,0],[1.2,0],[1.2,0],[1.8,0],[1.5,0]], SEATS = ['1-4','1-4','1-4','1-4','1-6'];
-const SURGE = [1,1.15,1.4], TRAFFIC = ['عادي','زحمة','ذروة'];
+const SURGE = PRICING.traffic.surge, TRAFFIC = PRICING.traffic.labels, SLOW = PRICING.traffic.slow;
 // How long until the car reaches you, in minutes [low, high]. Estimates only, until the user logs real waits.
 const ETA = {0:[3,7], 1:[2,5], 2:[5,10], 3:[7,14], 4:[6,12], saver:[6,14]};
 const NOM = 'https://nominatim.openstreetmap.org';
@@ -139,16 +110,16 @@ const SB_URL = 'https://wocflbztikrythrattnz.supabase.co', SB_KEY = 'sb_publisha
 const sbH = () => ({apikey:SB_KEY});
 let CROWD = {};
 try { localStorage.removeItem('waffer-crowd'); const c = JSON.parse(localStorage.getItem('waffer-crowd2') || 'null'); if (c) CROWD = c.f || {}; } catch (e) {}
-async function loadCrowd() {
+async function loadCrowd(force) {
   if (!SB_URL) return;
   try {
     const c = JSON.parse(localStorage.getItem('waffer-crowd2') || 'null');
-    if (c && Date.now() - c.at < 3 * 3600e3) return;
+    if (!force && c && Date.now() - c.at < 3 * 3600e3) return;
     const rows = await (await fetch(`${SB_URL}/rest/v1/fare_factors?select=city,app,product,t,f,n`, {headers:sbH()})).json();
     if (!Array.isArray(rows)) return;
     const f = {}; for (const r of rows) f[`${r.city ?? ''}|${r.app}|${r.product}|${r.t ?? ''}`] = Math.min(2.5, Math.max(0.4, r.f));
     CROWD = f; localStorage.setItem('waffer-crowd2', JSON.stringify({at:Date.now(), f}));
-    if (ui.route) drawResults();
+    if (ui.route && !force) drawResults();
   } catch (e) {}
 }
 // Correction: this phone's own reports in this city first, then everyone's reports in this city
@@ -347,12 +318,23 @@ function drawList(items, title, withMap) {
   $('list').innerHTML = rows.join('') || '<li class="sub">ما فيه نتائج</li>';
 }
 
+// The last comparison, kept on the phone: shown first on the home list and opened again in one tap
+// (the road distance is cached too, so it comes back at once). Its prices are worked out again for the current time.
+const LK = 'waffer-last';
+function saveLast() {
+  if (!ui.from || !ui.to || !ui.route) return;
+  try { localStorage.setItem(LK, JSON.stringify({from:ui.from, to:ui.to, cls:ui.cls, sort:ui.sort, at:Date.now(),
+    best:(ui.list || []).filter(x => x.r).map(x => ({n:x.name, t:priceTxt(x)}))[0] || null})); } catch (e) {}
+}
+function lastSearch() { try { const v = JSON.parse(localStorage.getItem(LK) || 'null'); return v && Date.now() - v.at < 7 * 864e5 ? v : null; } catch (e) { return null; } }
 function drawSugg() {
+  const L = !ui.saveAs && ui.editing === 'to' && lastSearch();
   const items = [
     st.home ? Object.assign({}, st.home, {name:'البيت', sub:st.home.addr || '', ic:'🏠'}) : {name:'البيت', sub:'اضغط عشان تحفظه', ic:'🏠', set:'home'},
     st.work ? Object.assign({}, st.work, {name:'العمل', sub:st.work.addr || '', ic:'💼'}) : {name:'العمل', sub:'اضغط عشان تحفظه', ic:'💼', set:'work'}
   ];
   if (ui.editing === 'from' && ui.me) items.unshift(Object.assign({}, ui.me, {sub:'', ic:'◎'}));
+  if (L) items.unshift({name:`↻ آخر مقارنة: ${L.to.name}`, sub:`من ${L.from.name}` + (L.best ? ` · كان أرخص خيار ${L.best.t}` : '') + ` · ${ago(L.at)}`, ic:'🕘', last:L});
   st.recent.slice(0, 6).forEach(x => items.push(Object.assign({}, x, {ic:'🕘'})));
   const rn = new Set(st.recent.map(x => x.name));
   PLACES.filter(p => near(p) && !rn.has(p.name)).forEach(p => items.push(p));
@@ -360,6 +342,11 @@ function drawSugg() {
 }
 
 function pick(p) {
+  if (p.last) {
+    ui.to = p.last.to; ui.from = p.last.from.name === ME && ui.me ? ui.me : p.last.from;
+    setCls(p.last.cls || 'all'); setSort(p.last.sort || 'cheap'); ui.updated = null;
+    $('q').value = ''; $('q').blur(); route(); return;
+  }
   if (p.set) { ui.saveAs = p.set; $('q').value = ''; $('q').placeholder = p.set === 'home' ? 'عنوان البيت' : 'عنوان العمل'; $('q').focus(); drawSugg(); return; }
   const pt = {name:p.name, lat:p.lat, lon:p.lon};
   if (ui.saveAs) {
@@ -401,12 +388,16 @@ function hav(a, b) {
   const h = Math.sin(dl/2)**2 + Math.cos(d(a.lat)) * Math.cos(d(b.lat)) * Math.sin(dp/2)**2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
-function trafficAt(dt) {
-  const h = dt.getHours(), wd = dt.getDay(); // 5 = Friday
-  if (wd !== 5 && ((h >= 7 && h < 9) || (h >= 16 && h < 19))) return 2;
-  if ((h >= 12 && h < 15) || (h >= 19 && h < 23)) return 1;
+// Traffic level at a time, by the city's peak hours in pricing.js: 2 rush hour (work days), 1 busy, 0 normal.
+function trafficAt(dt, city = ui.city) {
+  const P = PRICING.peaks[city] || PRICING.peaks.default, h = dt.getHours() + dt.getMinutes() / 60;
+  const inAny = rs => (rs || []).some(([a, b]) => h >= a && h < b), work = P.work.includes(dt.getDay());
+  if (work && inAny(P.rush)) return 2;
+  if (inAny(work ? P.busy : P.weekendBusy)) return 1;
   return 0;
 }
+// Price factor of the areas the trip starts or ends in (airports…), from pricing.js. 1 when none applies.
+const zoneF = () => (PRICING.zones || []).reduce((f, z) => f * ((ui.from && hav(z, ui.from) < z.r) || (ui.to && hav(z, ui.to) < z.r) ? z.f : 1), 1);
 const hm = d => d.toLocaleTimeString('ar-SA-u-nu-latn', {hour:'numeric', minute:'2-digit'});
 
 // ---------- road distance ----------
@@ -470,8 +461,13 @@ async function roadRoute(a, b) {
 
 let routeSeq = 0;
 async function route() {
-  hideAskBar();
   const a = ui.from, b = ui.to; if (!a || !b) return;
+  // Same destination again (the location fix came in, or the trip was put back after an app): keep the chosen
+  // option and the price box. A new destination starts clean.
+  const same = ui.route && ui.lastTo && hav(ui.lastTo, b) < 0.05;
+  if (same) { if (!ui.keep && ui.list && ui.list[ui.sel]) ui.keep = {app:ui.list[ui.sel].a.id, product:ui.list[ui.sel].name}; }
+  else hideAskBar();
+  ui.lastTo = b;
   screen('route');
   $('fromT').textContent = a.name; $('toT').textContent = b.name;
   const seq = ++routeSeq;
@@ -481,14 +477,14 @@ async function route() {
   const r = await roadRoute(a, b);
   if (seq !== routeSeq) return;
   const {km, mins, geo, real} = r;
-  ui.route = {km, mins, real, geo}; ui.city = cityOf(a);
+  ui.route = {km, mins, real, geo}; ui.city = cityOf(a); ui.updated = Date.now();
   drawMap();
   drawResults();
 }
 function drawMap() {
   const a = ui.from, b = ui.to, R = ui.route; if (!a || !b || !R) return;
   for (const m of [mFrom, mTo]) if (m) m.remove();
-  const t = trafficAt(ui.when || new Date()), mins = R.mins * [1, 1.25, 1.6][t];
+  const t = trafficAt(ui.when || new Date()), mins = R.mins * SLOW[t];
   const arrive = new Date((ui.when || new Date()).getTime() + mins * 6e4);
   mFrom = marker(a.lat, a.lon, a.name === ME ? 'nomk' : 'mk');
   mTo = marker(b.lat, b.lon, 'mk to', hm(arrive));
@@ -498,7 +494,7 @@ function drawMap() {
 // Chips on the map for the chosen option: car arrival at the pickup, arrival time range at the destination.
 function chips() {
   const R = ui.route, x = ui.list && ui.list[ui.sel]; if (!R || !mFrom || !mTo) return;
-  const start = ui.when || new Date(), m = R.mins * [1, 1.25, 1.6][trafficAt(start)];
+  const start = ui.when || new Date(), m = R.mins * SLOW[trafficAt(start)];
   const at = d => hm(new Date(start.getTime() + d * 6e4));
   mFrom.set(ui.from.name === ME ? 'nomk' : 'mk', x ? `<bdi dir="ltr">${Math.round((x.eta.lo + x.eta.hi) / 2)}</bdi> د` : '');
   mTo.set('mk to', x ? `<bdi>${at(x.eta.lo + m)}</bdi> – <bdi>${at(x.eta.hi + m)}</bdi>` : at(m));
@@ -526,13 +522,14 @@ function updBook() {
   $('bookGo').classList.toggle('hide', !href);
   $('bookGo').href = href || '#';
   $('bookGo').target = /^https?:/.test(href) ? '_blank' : '_self';
-  $('bookGo').textContent = x.r ? `اطلب في ${x.a.n}، ${rangeTxt(x.r)} ريال` : `افتح ${x.a.n} وشوف السعر`;
+  const why = x.why && x.why[0] ? `<span class="why">${x.why[0]}${x.why[0] === 'الأرخص' && x.save >= 1 ? ` · توفر ${x.save} ريال` : ''}</span>` : '';
+  $('bookGo').innerHTML = `<span>${x.r ? `اطلب في ${x.a.n}، <bdi>${priceTxt(x)}</bdi>` : `افتح ${x.a.n} وشوف السعر`}</span>${why}`;
 }
 // Apps whose link already carries the destination: Uber everywhere, Bolt on iPhone.
 const fillsDest = x => x && (x.a.id === 'uber' || (IOS && x.a.id === 'bolt'));
 async function copyDest(x, quiet) {
   if (!x || fillsDest(x) || !STORE[x.a.id] || !ui.to) return;
-  try { await navigator.clipboard.writeText(ui.to.name); if (!quiet) toast('نسخنا الوجهة، الصقها في ' + x.a.n); } catch (e) {}
+  try { await navigator.clipboard.writeText(ui.to.name); track('promo_copy', {what:'destination', app:x.a.id}); if (!quiet) toast('نسخنا الوجهة، الصقها في ' + x.a.n); } catch (e) {}
 }
 
 // ---------- results ----------
@@ -542,15 +539,55 @@ function etaFor(k, range, f = 1) {
   return {lo:range[0] + night, hi:range[1] + night, real:false};
 }
 function filterCount() { return st.off.length + (st.maxP ? 1 : 0) + (st.seats ? 1 : 0); }
+// A price this person typed or read from a screenshot for this same trip, in the last 6 hours: shown as is.
+const SEEN_MS = 6 * 3600e3;
+const tripKey = () => ui.from && ui.to ? rk(ui.from, ui.to) : '';
+const seenOf = (id, name) => { const v = st.seenP && st.seenP[`${tripKey()}|${id}|${name}`]; return v && Date.now() - v.at < SEEN_MS ? v : null; };
+// "الحين" / "قبل 5 د" / "قبل 3 س" / "قبل 2 يوم"
+const ago = at => { const m = (Date.now() - at) / 6e4; return m < 1 ? 'الحين' : m < 60 ? `قبل ${Math.round(m)} د` : m < 1440 ? `قبل ${Math.round(m / 60)} س` : `قبل ${Math.round(m / 1440)} يوم`; };
+// The badge under a price: where it comes from, and since when.
+function srcBadge(x) {
+  if (x.exact) return `<small class="ok">✓ من أسعارك · ${ago(x.exact.at)}</small>`;
+  if (x.src === 'mine') { const at = st.pfAt && st.pfAt[`${ui.city || 'other'}|${x.a.id}|${x.name}`]; return `<small class="ok">✓ من أسعارك${at ? ' · ' + ago(at) : ''}</small>`; }
+  if (x.src === 'crowd') return '<small class="ok">✓ مُحدّث من المستخدمين · آخر 45 يوم</small>';
+  return x.r ? '<small class="est">تقديري</small>' : '';
+}
+const priceHtml = x => !x.r ? '<small class="unk">السعر داخل التطبيق</small>'
+  : x.exact ? `<bdi dir="ltr">${x.p.toFixed(2)}</bdi><small>ر.س</small>`
+  : `<bdi dir="ltr">${rangeTxt(x.r)}</bdi><small>ريال</small>`;
+const priceTxt = x => !x.r ? '' : x.exact ? `${x.p.toFixed(2)} ر.س` : `${rangeTxt(x.r)} ريال`;
+const etaMid = x => (x.eta.lo + x.eta.hi) / 2;
+// Why an option stands out, among what is on screen now (follows the class filter and the sort):
+// the cheapest known price, the quickest pickup, and with "all classes" the biggest saving against
+// the dearest option of the same class.
+function markWhy(list) {
+  for (const x of list) { x.why = []; x.save = 0; }
+  const known = list.filter(x => x.r); if (!known.length) return;
+  const top = {}; for (const x of known) top[x.c] = Math.max(top[x.c] || 0, x.p);
+  for (const x of known) x.save = Math.round(top[x.c] - x.p);
+  const cheap = known.reduce((m, x) => x.p < m.p ? x : m);
+  const fast = list.reduce((m, x) => etaMid(x) < etaMid(m) || (etaMid(x) === etaMid(m) && (x.p || 1e9) < (m.p || 1e9)) ? x : m);
+  cheap.why.push('الأرخص');
+  if (fast !== cheap) fast.why.push('الأسرع');
+  if (ui.cls === 'all') {
+    const best = known.filter(x => x !== cheap && x.save >= 2).sort((a, b) => b.save - a.save)[0];
+    if (best && best.save > cheap.save) best.why.push('أعلى توفير');
+  }
+}
 function drawResults() {
   const R = ui.route; if (!R) return;
   const t = trafficAt(ui.when || new Date());
-  const mins = R.mins * [1, 1.25, 1.6][t];
+  const mins = R.mins * SLOW[t];
   const facts = [`<span><b>${R.km.toFixed(1)}</b> كم</span>`, `<span><b>${Math.round(mins)}</b> دقيقة</span>`, `<span>الشارع <b>${TRAFFIC[t]}</b></span>`];
   if (ui.when) facts.push(`<span>${esc(ui.when.toLocaleString('ar-SA-u-nu-latn', {weekday:'long', hour:'numeric', minute:'2-digit'}))}</span>`);
   if (!R.real) facts.push('<span>مسافة تقديرية</span>');
+  // Rush hour: the apps raise prices on their own when cars are few, so say the price can move.
+  if (t === 2) facts.push(`<span class="warn">⚡ وقت ذروة${ui.city === 'riyadh' ? ' في الرياض' : ''}: السعر ممكن يرتفع داخل التطبيق</span>`);
+  ui.updated = ui.updated || Date.now();
+  facts.push(`<span class="upd">آخر تحديث ${hm(new Date(ui.updated))} <button type="button" id="refresh" class="refresh" aria-label="حدّث الأسعار">↻ حدّث</button></span>`);
   $('trip').innerHTML = facts.join('');
   const fc = filterCount(); $('fcount').textContent = fc; $('fcount').classList.toggle('hide', !fc);
+  const zf = zoneF();
   let list = [];
   for (const a of APPS) {
     if (st.off.includes(a.id)) continue;
@@ -560,31 +597,47 @@ function drawResults() {
       const mu = mult(c, a); if (!mu) continue;
       const r = rate(a);
       const raw = Math.max(r.min * mu[0], (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mu[0] + mu[1]);
-      const k = cal(a.id), p = raw * k.f * crowdF(a.id, a.p[c], t);
-      if (st.maxP && p > st.maxP) continue;
+      const k = cal(a.id), p = raw * zf * k.f * crowdF(a.id, a.p[c], t);
       list.push({a, c, raw, p, w:k.w, name:a.p[c], src:priceSrc(a.id, a.p[c], t), eta:etaFor(k, ETA[c])});
       if (c === 0 && a.sv) for (const [svName, svF] of a.sv) {
-        const sp = Math.max(r.min * svF, raw * svF) * k.f * crowdF(a.id, svName, t);
-        if (!(st.maxP && sp > st.maxP)) list.push({a, c, raw:raw * svF, p:sp, w:k.w, name:svName, saver:1, src:priceSrc(a.id, svName, t), eta:etaFor(k, ETA.saver, 1.8)});
+        const sp = Math.max(r.min * svF, raw * svF) * zf * k.f * crowdF(a.id, svName, t);
+        list.push({a, c, raw:raw * svF, p:sp, w:k.w, name:svName, saver:1, src:priceSrc(a.id, svName, t), eta:etaFor(k, ETA.saver, 1.8)});
       }
     }
   }
+  for (const x of list) {
+    x.est = x.p;   // our estimate, kept to measure how far off it was
+    const e = seenOf(x.a.id, x.name);
+    if (e) { x.exact = e; x.p = e.v; x.r = {lo:e.v, hi:e.v}; x.src = 'mine'; }
+    else x.r = priceRange(x, R.km);
+  }
+  if (st.maxP) list = list.filter(x => !(x.r && x.r.lo > st.maxP));
   ui.list = list;
-  for (const x of list) x.r = priceRange(x, R.km);
   const unk = x => x.r ? 0 : 1;
-  if (ui.sort === 'fast') list.sort((x, y) => unk(x) - unk(y) || (x.eta.lo + x.eta.hi) - (y.eta.lo + y.eta.hi) || x.p - y.p);
+  if (ui.sort === 'fast') list.sort((x, y) => unk(x) - unk(y) || etaMid(x) - etaMid(y) || x.p - y.p);
   else list.sort((x, y) => unk(x) - unk(y) || x.p - y.p);
+  markWhy(list);
   const start0 = ui.when || new Date();
   const wait = x => `السيارة توصلك خلال <bdi dir="ltr">${x.eta.lo}-${x.eta.hi}</bdi> د${x.eta.real ? '' : ' تقريباً'}`;
-  const arr = x => `توصل الوجهة ${hm(new Date(start0.getTime() + ((x.eta.lo + x.eta.hi) / 2 + mins) * 6e4))}`;
+  const arr = x => `توصل الوجهة ${hm(new Date(start0.getTime() + (etaMid(x) + mins) * 6e4))}`;
+  if (ui.keep) { const j = list.findIndex(x => x.a.id === ui.keep.app && x.name === ui.keep.product); if (j >= 0) ui.sel = j; ui.keep = null; }
   if (!(ui.sel < list.length)) ui.sel = 0;
   if (!list.length) { $('res').innerHTML = '<li class="empty">ما فيه خيار يناسب الفلاتر. خفّف الفلاتر عشان تطلع لك خيارات.</li>'; updBook(); chips(); return; }
-  $('res').innerHTML = list.map((x, j) => `<li><button type="button" data-i="${j}" aria-pressed="${j === ui.sel}">
+  $('res').innerHTML = list.map((x, j) => `<li><button type="button" data-i="${j}" aria-pressed="${j === ui.sel}"${x.flash ? ' class="flash"' : ''}>
       <span class="av" style="background:${x.a.c}">${x.a.n.charAt(0)}</span>
-      <span><span class="nm">${x.name}</span><span class="sub"><span>${wait(x)}</span><span>${arr(x)}</span><span>👤 <bdi dir="ltr">${SEATS[x.c]}</bdi></span></span></span>
-      <span class="pr">${x.r ? `<bdi dir="ltr">${rangeTxt(x.r)}</bdi><small>ريال تقريباً</small>` : '<small class="unk">السعر داخل التطبيق</small>'}${x.src ? `<small class="ok">✓ ${x.src === 'mine' ? 'من أسعارك' : 'من أسعار الناس'}</small>` : ''}</span>
+      <span><span class="nm">${x.name}${x.why.map(w => `<span class="why">${w}</span>`).join('')}</span><span class="sub"><span>${wait(x)}</span><span>${arr(x)}</span><span>👤 <bdi dir="ltr">${SEATS[x.c]}</bdi></span></span></span>
+      <span class="pr">${priceHtml(x)}${srcBadge(x)}</span>
     </button></li>`).join('');
   updBook(); chips();
+  saveLast();
+}
+$('trip').addEventListener('click', e => { if (e.target.closest('#refresh')) refresh(); });
+// Fresh prices without leaving the screen: newest shared corrections and the current time, same trip.
+async function refresh() {
+  const b = $('refresh'); if (b) b.disabled = true;
+  ui.keep = ui.list[ui.sel] ? {app:ui.list[ui.sel].a.id, product:ui.list[ui.sel].name} : null;
+  await loadCrowd(true);
+  ui.updated = Date.now(); drawResults(); toast('تحدّثت الأسعار');
 }
 
 // ---------- pages: places, rates, invite, about ----------
@@ -617,6 +670,15 @@ function page(name) {
        <button type="button" data-act="copy"><i style="background:#7b61ff">⧉</i>انسخ الرابط</button>
        ${navigator.share ? '<button type="button" data-act="share"><i style="background:#141414">⋯</i>المزيد</button>' : ''}
       </div>`;
+  } else if (name === 'accuracy') {
+    const A = accuracy();
+    h = `<h2>دقة الأسعار</h2><p>كل سعر تكتبه أو تقرأه من لقطة نقارنه بتقديرنا. هذي النتائج من جوالك بس.</p>` +
+      (A.length ? `<div class="scroll"><table><thead><tr><th>التطبيق</th><th>الفئة</th><th>أسعار</th><th>متوسط الفرق</th><th>داخل المدى</th></tr></thead><tbody>` +
+        A.map(r => `<tr><td>${esc(r.n)}</td><td>${CLS[r.cls] || ''}</td><td>${r.count}</td><td><bdi dir="ltr">${r.avgPct > 0 ? '+' : ''}${r.avgPct}%</bdi></td><td>${r.inRange == null ? '–' : r.inRange + '%'}</td></tr>`).join('') +
+        '</tbody></table></div><p class="sub">متوسط الفرق: السعر الحقيقي ناقص تقديرنا. داخل المدى: كم مرة طلع السعر داخل المدى اللي عرضناه.</p>'
+       : '<p>ما فيه أسعار للحين. بعد ما تطلب، اكتب السعر اللي طلع لك وبتطلع النتائج هنا.</p>') +
+      `<div class="row"><button type="button" class="ghost" data-act="exjson">نزّل JSON</button><button type="button" class="ghost" data-act="excsv">نزّل CSV</button></div>
+       <div class="row"><button type="button" class="ghost" data-act="evclr">امسح السجل</button></div>`;
   } else if (name === 'about') {
     h = `<h2>عن وفِّر</h2><p>وفِّر يقارن سعر مشوارك التقريبي بين تطبيقات التوصيل ويرتبها من الأرخص.</p>
       <p>ما يحتاج حساب، وما يربط حساباتك في أي تطبيق، وكل بياناتك محفوظة في جوالك بس. الأسعار تقديرية، وتتحسن من الأسعار اللي يرسلها المستخدمين.</p><p>لما ترسل سعر، نرسل المدينة واسم التطبيق والفئة والمسافة ومدة المشوار والساعة والسعر بس. ما نرسل موقعك ولا أي شي يعرّف عنك.</p>
@@ -634,6 +696,9 @@ $('pageB').addEventListener('click', async e => {
   else if (d.act === 'reset') { st.rates = {}; st.mult = {}; save(); page('rates'); drawResults(); }
   else if (d.act === 'recal') { st.cal = {}; save(); drawResults(); toast('انمسحت التصحيحات'); }
   else if (d.act === 'copy') { try { await navigator.clipboard.writeText(SITE); toast('انسخ الرابط'); } catch (err) { toast(SITE); } }
+  else if (d.act === 'exjson') download('waffer-events.json', JSON.stringify({events:events(), accuracy:accuracy()}, null, 1), 'application/json');
+  else if (d.act === 'excsv') download('waffer-events.csv', toCSV(events()), 'text/csv');
+  else if (d.act === 'evclr') { localStorage.removeItem(EVK); page('accuracy'); toast('انمسح السجل'); }
   else if (d.act === 'share') { try { await navigator.share({title:'وفِّر', text:'قارن أسعار المشاوير', url:SITE}); } catch (err) {} }
   else if (t.id === 'add') {
     const n = $('an').value.trim(); if (!n) return;
@@ -647,6 +712,31 @@ $('pageB').addEventListener('input', e => {
   if (el.dataset.a) { (st.rates[el.dataset.a] ??= {})[el.dataset.k] = Math.max(0, +el.value || 0); save(); drawResults(); }
 
 });
+
+// How close the estimates were, per app and class, from price_submitted events on this phone.
+function accuracy() {
+  const g = {};
+  for (const e of events()) {
+    if (e.ev !== 'price_submitted' || !(e.est > 0) || !(e.actual > 0)) continue;
+    const k = `${e.app}|${e.cls}`, r = g[k] ??= {app:e.app, cls:e.cls, n:(APPS.find(a => a.id === e.app) || {n:e.app}).n, count:0, pct:0, ranged:0, inside:0};
+    r.count++; r.pct += (e.actual - e.est) / e.est * 100;
+    if (e.lo != null) { r.ranged++; if (e.actual >= e.lo - 0.5 && e.actual <= e.hi + 0.5) r.inside++; }
+  }
+  return Object.values(g).map(r => ({app:r.app, n:r.n, cls:r.cls, count:r.count, avgPct:+(r.pct / r.count).toFixed(1),
+    inRange:r.ranged ? Math.round(r.inside / r.ranged * 100) : null})).sort((a, b) => b.count - a.count);
+}
+function toCSV(rows) {
+  const cols = [...new Set(rows.flatMap(r => Object.keys(r)))];
+  const cell = v => v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  const q = v => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  return '\ufeff' + [cols.join(',')].concat(rows.map(r => cols.map(c => q(cell(r[c]))).join(','))).join('\n');
+}
+function download(name, text, type) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name;
+  document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+// For the console: wafferExport() gives the events and the accuracy table.
+window.wafferExport = () => ({events:events(), accuracy:accuracy()});
 
 // ---------- filters ----------
 function drawFilters() {
@@ -700,22 +790,67 @@ $('menu').addEventListener('click', e => {
   if (e.target === $('menu') || go === 'close') { $('menu').close(); return; }
   if (go) page(go);
 });
-$$('.sorts [data-s]').forEach(b => b.addEventListener('click', () => {
-  ui.sel = 0; ui.sort = b.dataset.s; $$('.sorts [data-s]').forEach(x => x.setAttribute('aria-pressed', x === b));
-  drawResults();
-}));
-$$('#cls [data-c]').forEach(b => b.addEventListener('click', () => {
-  ui.sel = 0; ui.cls = b.dataset.c; $$('#cls [data-c]').forEach(x => x.setAttribute('aria-pressed', x === b));
-  drawResults();
-}));
+function setSort(v) { ui.sort = v; $$('.sorts [data-s]').forEach(x => x.setAttribute('aria-pressed', x.dataset.s === v)); }
+function setCls(v) { ui.cls = v; $$('#cls [data-c]').forEach(x => x.setAttribute('aria-pressed', x.dataset.c === v)); }
+$$('.sorts [data-s]').forEach(b => b.addEventListener('click', () => { ui.sel = 0; setSort(b.dataset.s); drawResults(); }));
+$$('#cls [data-c]').forEach(b => b.addEventListener('click', () => { ui.sel = 0; setCls(b.dataset.c); drawResults(); }));
 $('res').addEventListener('click', e => {
   const b = e.target.closest('button[data-i]'); if (!b) return;
   ui.sel = +b.dataset.i;
   $$('#res button[data-i]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  track('click', Object.assign({on:'row'}, evX(ui.list[ui.sel])));
   updBook(); chips();
 });
-// remember what was opened, so we can ask for the app's price when the person comes back
-const rememberAsk = x => { if (x && !x.a.mine && ui.route) ui.ask = Object.assign(tripCtx(x), {at:Date.now()}); };
+
+// ---------- events log (on the phone only) ----------
+// One function for every event: name, time, session id (new each time the site is opened), city, and the
+// option's app, product and prices. Kept on this phone (last 500), never sent; menu → "دقة الأسعار" reads it
+// and exports it as JSON or CSV. The comparison of our estimate with the real price is in price_submitted.
+const SID = (() => { try { let v = sessionStorage.getItem('waffer-sid'); if (!v) { v = Math.random().toString(36).slice(2, 10); sessionStorage.setItem('waffer-sid', v); } return v; } catch (e) { return 'nosession'; } })();
+const EVK = 'waffer-events';
+const events = () => { try { return JSON.parse(localStorage.getItem(EVK) || '[]'); } catch (e) { return []; } };
+function track(ev, d) {
+  const e = Object.assign({ev, ts:new Date().toISOString(), sid:SID, city:ui.city || ''}, d || {});
+  try { localStorage.setItem(EVK, JSON.stringify(events().concat(e).slice(-500))); } catch (err) {}
+  return e;
+}
+// What we showed for an option: our estimate (est) and the range on screen (lo–hi).
+const evX = x => x ? {app:x.a.id, product:x.name, cls:x.c, est:+(x.est || x.p).toFixed(2), lo:x.r ? x.r.lo : null, hi:x.r ? x.r.hi : null} : {};
+
+// ---------- leaving for an app, and coming back ----------
+// When an app (or its App Store page) is opened, the trip is written to the phone: from, to, distance, time and
+// the chosen option. iPhone often reloads a page left in the background, so it is read back from storage, not memory.
+const PK = 'waffer-pending';
+function savePending(x, href) {
+  if (!x || x.a.mine || !ui.route) return;
+  const v = {q:Object.assign(tripCtx(x), {at:Date.now()}), from:ui.from, to:ui.to, when:ui.when ? +ui.when : null,
+    cls:ui.cls, sort:ui.sort, route:{km:ui.route.km, mins:ui.route.mins}, href, at:Date.now()};
+  try { localStorage.setItem(PK, JSON.stringify(v)); } catch (e) {}
+}
+const isStore = h => /apps\.apple\.com|play\.google\.com/.test(h || '');
+// Open an app. A custom link (careem://, taxify://…) does nothing when the app is missing; if the page is still
+// in front after a moment, offer the store page or going on with the comparison.
+function launch(x, href) {
+  track(isStore(href) ? 'app_store_open' : 'click', Object.assign({on:'book', href:(href || '').split('?')[0]}, evX(x)));
+  savePending(x, href);
+  if (!href || /^(https?|intent):/.test(href)) return;
+  let left = false; const go = () => { left = true; };
+  addEventListener('pagehide', go, {once:true}); addEventListener('blur', go, {once:true});
+  document.addEventListener('visibilitychange', go, {once:true});
+  setTimeout(() => {
+    removeEventListener('pagehide', go); removeEventListener('blur', go); document.removeEventListener('visibilitychange', go);
+    if (!left && !document.hidden) noApp(x);
+  }, 1800);
+}
+function noApp(x) {
+  const s = STORE[x.a.id]; if (!s) return;
+  try { localStorage.removeItem(PK); } catch (e) {}
+  $('noH').textContent = `ما انفتح ${x.a.n}؟`;
+  $('noS').textContent = `يمكن ${x.a.n} مو منزّل في جوالك. تقدر تحمّله، أو تكمّل المقارنة وتختار تطبيق ثاني.`;
+  const a = $('noStore'); a.href = IOS ? s.ios : s.android; a.textContent = `حمّل ${x.a.n} من المتجر`;
+  a.onclick = () => { track('app_store_open', Object.assign({on:'fallback'}, evX(x))); savePending(x, a.href); setTimeout(() => $('noD').close(), 300); };
+  $('noD').showModal();
+}
 $('bookGo').addEventListener('click', e => {
   const x = ui.list[ui.sel];
   st.guided = st.guided || {};
@@ -730,21 +865,22 @@ $('bookGo').addEventListener('click', e => {
     $('goDest').textContent = ui.to.name;
     $('goApp').textContent = x.a.n;
     const g = $('goA'); g.href = $('bookGo').href; g.target = $('bookGo').target; g.textContent = `افتح ${x.a.n}`;
-    g.onclick = () => { rememberAsk(x); setTimeout(() => $('goD').close(), 300); };
+    g.onclick = () => { launch(x, g.href); setTimeout(() => $('goD').close(), 300); };
     $('goD').showModal();
     return;
   }
-  rememberAsk(x);
+  launch(x, $('bookGo').getAttribute('href'));
 });
 function tripCtx(x) {
   const now = ui.when || new Date();
   return {city:ui.city || 'other', app:x.a.id, product:x.name, cls:x.c, km:+ui.route.km.toFixed(2), mins:+ui.route.mins.toFixed(1),
-    hour:now.getHours(), dow:now.getDay(), t:trafficAt(now), est:+x.raw.toFixed(2), shown:x.r ? rangeTxt(x.r) : '', n:x.a.n};
+    hour:now.getHours(), dow:now.getDay(), t:trafficAt(now), est:+x.raw.toFixed(2), n:x.a.n,
+    shown:x.r ? priceTxt(x) : '', shownP:+(x.est || x.p).toFixed(2), lo:x.r ? x.r.lo : null, hi:x.r ? x.r.hi : null, tk:tripKey()};
 }
 // Our estimate for one product of an app on the current trip, before any correction.
 function estFor(a, name) {
   const R = ui.route; if (!R) return null;
-  const t = trafficAt(ui.when || new Date()), mins = R.mins * [1, 1.25, 1.6][t], r = rate(a);
+  const t = trafficAt(ui.when || new Date()), mins = R.mins * SLOW[t], r = rate(a);
   const base = (r.b + r.k * R.km + r.m * mins) * SURGE[t];
   for (let c = 0; c < 5; c++) {
     const mu = mult(c, a); if (!mu) continue;
@@ -756,31 +892,68 @@ function estFor(a, name) {
 }
 function openAsk(q, title) {
   $('askH').textContent = title || `كم السعر اللي طلع لك في ${q.n}؟`;
-  $('askS').textContent = q.shown ? `${q.product}. وفِّر قدّر ${q.shown} ريال تقريباً.` : `${q.product}. ما عندنا سعر له للحين، وسعرك يساعد الكل.`;
+  $('askS').textContent = q.shown ? `${q.product}. وفِّر قدّر ${q.shown} تقريباً.` : `${q.product}. ما عندنا سعر له للحين، وسعرك يساعد الكل.`;
   $('askP').value = ''; $('shotOut').innerHTML = ''; $('shotIn').value = ''; ui.shot = null;
   $('askD').dataset.q = JSON.stringify(q); $('askD').showModal();
 }
-function askPrice() {
-  const q = ui.ask; if (!q || document.hidden || Date.now() - q.at < 4000 || Date.now() - q.at > 3 * 3600e3) return;
-  ui.ask = null;
-  // Asked once per trip and app, even if the person comes back several times while comparing.
-  const k = `${q.km}|${q.app}`; ui.asked = ui.asked || new Set(); if (ui.asked.has(k)) return; ui.asked.add(k);
+// Back on the page (tab shown again, page restored from the back cache, or reloaded): if an app was opened in the
+// last 3 hours, put the same trip back, select the option that was opened, and show a bar at the top that says
+// where the trip goes plus a price box above the order button. Asked once per trip and app.
+let returning = false;
+async function onReturn() {
+  if (document.hidden || returning) return;
+  let v = null; try { v = JSON.parse(localStorage.getItem(PK) || 'null'); } catch (e) {}
+  if (!v || !v.q || !v.to) return;
+  const age = Date.now() - v.at;
+  if (age < 3000) return;                 // still on the way out
+  try { localStorage.removeItem(PK); } catch (e) {}
+  if (age > 3 * 3600e3) return;
+  const k = `${v.q.tk}|${v.q.app}|${v.q.product}`; ui.asked = ui.asked || new Set(); if (ui.asked.has(k)) return; ui.asked.add(k);
+  returning = true;
+  try {
+    if (!ui.route || !ui.to || hav(ui.to, v.to) > 0.05) {
+      ui.to = v.to; ui.from = v.from.name === ME && ui.me ? ui.me : v.from;
+      if (v.when) setWhen(new Date(v.when));
+      setCls(v.cls || 'all'); setSort(v.sort || 'cheap');
+      ui.keep = {app:v.q.app, product:v.q.product};
+      await route();
+    } else { ui.keep = {app:v.q.app, product:v.q.product}; drawResults(); }
+    showReturn(v.q);
+  } finally { returning = false; }
+}
+function showReturn(q) {
+  if (!document.body.classList.contains('s-route')) return;
+  $('ctxT').innerHTML = `↩ رجعت من <b>${esc(q.n)}</b> · مشوارك إلى <b>${esc(ui.to ? ui.to.name : '')}</b>`;
+  $('ctxBar').classList.remove('hide');
+  clearTimeout(showReturn.h); showReturn.h = setTimeout(() => $('ctxBar').classList.add('hide'), 90000);
   showAskBar(q);
 }
-// A small bar above the order button instead of a pop-up: it covers nothing and opens no keyboard until tapped,
-// and goes away by itself after a while.
+// The price box above the order button: type the price and press update, and that row changes right away.
 function showAskBar(q) {
   if (!document.body.classList.contains('s-route')) return;
-  $('askBarT').textContent = `كم طلع سعر ${q.n}؟`;
+  $('askBarT').textContent = `كم طلع سعر ${q.product}؟`;
   $('askBar').dataset.q = JSON.stringify(q);
-  $('askBar').classList.remove('hide');
-  clearTimeout(showAskBar.h); showAskBar.h = setTimeout(hideAskBar, 30000);
+  $('askIn').value = '';
+  $('askBar').classList.remove('hide'); $('askBar').classList.add('pulse');
+  setTimeout(() => $('askBar').classList.remove('pulse'), 1600);
+  clearTimeout(showAskBar.h); showAskBar.h = setTimeout(hideAskBar, 120000);
 }
-function hideAskBar() { clearTimeout(showAskBar.h); $('askBar').classList.add('hide'); }
-$('askBarGo').addEventListener('click', () => { const q = JSON.parse($('askBar').dataset.q || 'null'); hideAskBar(); if (q) openAsk(q); });
+function hideAskBar() { clearTimeout(showAskBar.h); $('askBar').classList.add('hide'); $('ctxBar').classList.add('hide'); }
+$('askBar').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = JSON.parse($('askBar').dataset.q || 'null'), v = +toLatin($('askIn').value).replace(/[^\d.]/g, '');
+  if (!q) return;
+  if (!(v > 0)) { $('askIn').focus(); return; }
+  if (v < q.est * 0.4 || v > q.est * 2.5) { toast('السعر بعيد جداً عن التقدير، تأكد منه'); return; }
+  $('askIn').blur(); hideAskBar();
+  await applyPrices(q, [{app:q.app, product:q.product, cls:q.cls, est:q.est, paid:v}], 'typed');
+});
+$('askShot').addEventListener('click', () => { const q = JSON.parse($('askBar').dataset.q || 'null'); hideAskBar(); if (q) { openAsk(q); $('shotIn').click(); } });
 $('askBarX').addEventListener('click', hideAskBar);
-document.addEventListener('visibilitychange', askPrice);
-addEventListener('focus', askPrice);
+$('ctxX').addEventListener('click', () => $('ctxBar').classList.add('hide'));
+document.addEventListener('visibilitychange', onReturn);
+addEventListener('pageshow', onReturn);
+addEventListener('focus', onReturn);
 // Share this comparison: a link that opens the same trip (see tripFromLink at the bottom).
 $('shareTrip').addEventListener('click', async () => {
   const a = ui.from, b = ui.to; if (!a || !b) return;
@@ -788,9 +961,9 @@ $('shareTrip').addEventListener('click', async () => {
   const u = new URL(SITE);
   u.search = new URLSearchParams({from:`${a.lat.toFixed(5)},${a.lon.toFixed(5)}`, fn:a.name === ME ? 'نقطة الانطلاق' : a.name,
     to:`${b.lat.toFixed(5)},${b.lon.toFixed(5)}`, tn:b.name, src:'share'}).toString();
-  const text = `مشوار ${b.name}` + (cheapest ? `: أرخص خيار تقريباً ${rangeTxt(cheapest.r)} ريال (${cheapest.name}).` : '.') + ' قارن بنفسك في وفِّر:';
+  const text = `مشوار ${b.name}` + (cheapest ? `: أرخص خيار تقريباً ${priceTxt(cheapest)} (${cheapest.name}).` : '.') + ' قارن بنفسك في وفِّر:';
   try { if (navigator.share) { await navigator.share({title:'وفِّر', text, url:u.href}); return; } } catch (e) { if (e.name === 'AbortError') return; }
-  try { await navigator.clipboard.writeText(text + ' ' + u.href); toast('نسخنا الرابط، الصقه لمن تبي'); } catch (e) { toast(u.href); }
+  try { await navigator.clipboard.writeText(text + ' ' + u.href); track('promo_copy', {what:'share_link'}); toast('نسخنا الرابط، الصقه لمن تبي'); } catch (e) { toast(u.href); }
 });
 $('shotLink').addEventListener('click', () => {
   const x = ui.list[ui.sel]; if (!x || !ui.route) return;
@@ -862,40 +1035,65 @@ $('shotIn').addEventListener('change', async () => {
     const a = APPS.find(x => x.id === app);
     const ok = rows.map(r => Object.assign(r, estFor(a, r.product) || {})).filter(r => r.raw && r.price >= r.raw * 0.4 && r.price <= r.raw * 2.5);
     ui.shot = {app, rows:ok};
+    track('screenshot_uploaded', {app, found:rows.length, matched:ok.length, prices:ok.map(r => r.price)});
     if (ok.length) { $('askS').textContent = ''; $('askH').textContent = 'تأكد من الأسعار وأرسلها'; }
     $('shotOut').innerHTML = ok.length
       ? `<p class="sub">لقينا في ${a.n}:</p><ul class="shotL">${ok.map(r => `<li><span>${esc(r.product)}</span><b><bdi dir="ltr">${r.price.toFixed(2)}</bdi></b></li>`).join('')}</ul>`
       : rows.length ? '<p class="sub">الأسعار في الصورة ما تطابق هذا المشوار. صوّر أسعار نفس المشوار اللي في وفِّر.</p>'
       : '<p class="sub">ما قدرنا نقرأ الأسعار من الصورة. صوّر شاشة الأسعار نفسها، أو اكتب السعر.</p>';
-  } catch (e) { $('shotOut').innerHTML = '<p class="sub">ما اشتغلت القراءة، تأكد من النت وجرّب مرة ثانية.</p>'; }
+  } catch (e) { track('screenshot_uploaded', {error:1}); $('shotOut').innerHTML = '<p class="sub">ما اشتغلت القراءة، تأكد من النت وجرّب مرة ثانية.</p>'; }
 });
 // Each price seen adjusts this phone's estimate for that product right away, and goes to the shared database if it is on.
 function learn(city, app, product, est, paid) {
-  st.pf = st.pf || {};
+  st.pf = st.pf || {}; st.pfAt = st.pfAt || {};
   const k = `${city}|${app}|${product}`, r = Math.min(2.5, Math.max(0.4, paid / est));
   st.pf[k] = st.pf[k] ? st.pf[k] * 0.5 + r * 0.5 : r;
+  st.pfAt[k] = Date.now();
 }
+// Only these fields go to the database (see supabase.sql): no place, no device, no session id.
+const FARE_COLS = ['city', 'app', 'product', 'cls', 'km', 'mins', 'hour', 'dow', 't', 'est', 'paid'];
 async function share(rows) {
   if (!SB_URL || !rows.length) return true;
   try {
-    const r = await fetch(`${SB_URL}/rest/v1/fares`, {method:'POST', headers:Object.assign({'Content-Type':'application/json', Prefer:'return=minimal'}, sbH()), body:JSON.stringify(rows)});
+    const body = rows.map(r => Object.fromEntries(FARE_COLS.map(c => [c, r[c]])));
+    const r = await fetch(`${SB_URL}/rest/v1/fares`, {method:'POST', headers:Object.assign({'Content-Type':'application/json', Prefer:'return=minimal'}, sbH()), body:JSON.stringify(body)});
     return r.ok;
   } catch (e) { return false; }
+}
+// Real prices for the current trip: shown as they are (with decimals) in their rows at once, correct this phone's
+// estimates, are logged with how far our estimate was, and go to the shared database.
+async function applyPrices(q, rows, how) {
+  const shownBefore = {}; for (const x of ui.list || []) shownBefore[`${x.a.id}|${x.name}`] = x;
+  st.seenP = st.seenP || {};
+  for (const r of rows) {
+    learn(q.city, r.app, r.product, r.est, r.paid);
+    st.seenP[`${q.tk}|${r.app}|${r.product}`] = {v:r.paid, at:Date.now()};
+    const x = shownBefore[`${r.app}|${r.product}`], est = x ? x.est : r.est;
+    track('price_submitted', {how, app:r.app, product:r.product, cls:r.cls, km:q.km, est:+est.toFixed(2),
+      lo:x && x.r && !x.exact ? x.r.lo : null, hi:x && x.r && !x.exact ? x.r.hi : null, actual:r.paid,
+      diff:+(r.paid - est).toFixed(2), diffPct:+((r.paid - est) / est * 100).toFixed(1)});
+  }
+  // keep the last 100 trip prices
+  const ks = Object.keys(st.seenP); if (ks.length > 100) ks.sort((a, b) => st.seenP[a].at - st.seenP[b].at).slice(0, ks.length - 100).forEach(k => delete st.seenP[k]);
+  save();
+  ui.keep = {app:rows[0].app, product:rows[0].product};
+  drawResults();
+  const row = $$('#res button[aria-pressed=true]')[0]; if (row) { row.classList.add('flash'); row.scrollIntoView({block:'center', behavior:'smooth'}); }
+  const ctx = Object.assign({}, q);
+  const ok = await share(rows.map(r => Object.assign({}, ctx, r)));
+  toast(ok ? (rows.length > 1 ? `تم، حدّثنا ${rows.length} أسعار` : 'تم، حدّثنا السعر') : 'حدّثناها عندك، بس ما وصلت للسيرفر');
 }
 $('askD').addEventListener('close', async () => {
   if ($('askD').returnValue !== 'send') return;
   const q = JSON.parse($('askD').dataset.q || 'null'); if (!q) return;
-  const {n, shown, at, ...ctx} = q;
-  let rows = [];
-  if (ui.shot && ui.shot.rows.length) rows = ui.shot.rows.map(r => Object.assign({}, ctx, {app:ui.shot.app, product:r.product, cls:r.c, est:+r.raw.toFixed(2), paid:r.price}));
+  let rows = [], how = 'typed';
+  if (ui.shot && ui.shot.rows.length) { how = 'screenshot'; rows = ui.shot.rows.map(r => ({app:ui.shot.app, product:r.product, cls:r.c, est:+r.raw.toFixed(2), paid:r.price})); }
   else {
-    const v = +$('askP').value; if (!(v > 0)) return;
+    const v = +toLatin($('askP').value); if (!(v > 0)) return;
     if (v < q.est * 0.4 || v > q.est * 2.5) { toast('السعر بعيد جداً عن التقدير، تأكد منه'); return; }
-    rows = [Object.assign({}, ctx, {paid:v})];
+    rows = [{app:q.app, product:q.product, cls:q.cls, est:q.est, paid:v}];
   }
-  rows.forEach(r => learn(r.city, r.app, r.product, r.est, r.paid)); save(); drawResults();
-  const ok = await share(rows);
-  toast(ok ? (rows.length > 1 ? `تم، صحّحنا ${rows.length} أسعار` : 'تم، صحّحنا السعر') : 'صحّحناها عندك، بس ما وصلت للسيرفر');
+  await applyPrices(q, rows, how);
 });
 loadCrowd();
 $('cancel').addEventListener('click', e => { e.preventDefault(); $('q').value = ''; $('q').blur(); ui.saveAs = null; ui.mapPick = false; screen(ui.route ? 'route' : 'home'); drawSugg(); });

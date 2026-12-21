@@ -1,0 +1,58 @@
+// وفِّر: إعدادات التسعير. كل الأرقام اللي تحدد السعر التقديري هنا، عشان تنضبط من مكان واحد.
+// The app (app.js) and the route-page generator (tools/make-pages.js) both read this file.
+// Price of one product = max(min × mu0, (b + k × km + m × minutes) × surge[traffic] × mu0 + mu1) × zone factor
+// × correction from people's reports. Minutes = road minutes × slow[traffic].
+window.WAFFER_PRICING = {
+  // Each app has three products (class 0 = standard, 1 = premium, 2 = XL) with price factors mu,
+  // plus optional cheaper products in the standard class (sv: [[name, price factor], ...]).
+  // Rates fitted to real fares seen in Abha (Dec 2026), Abha → Al Rashid Mall (10.6 km, 13 min) and
+  // Abha → Mahayil (91.2 km, 88 min): UberX 17.95 / 159.94, UberX Saver 14.90 / 138.91, UberXL — / 182.99,
+  // Wait & Save 13.90 / 128.92; Careem Go 16.39 / —, Budget 14.05 / 153.17, Max 25.02 / —; Bolt 16.00 / —.
+  // Uber now within about ±3% on both trips. Careem's long trip is inferred from Budget. Bolt and Jeeny need more data.
+  apps: [
+    // Uber factors fitted to real fares (short ~11 km and long ~91 km): Priority 20.98/172.98, Comfort 19.98-20.98/179.98,
+    // UberXL 25.98/182.99 against UberX 16.95-17.96/159.94. Black has no Abha data: estimate.
+    {id:'uber',   n:'أوبر', c:'#111111', q:'fit', r:{b:-1.2, k:1.622, m:0.15, min:10}, mu:[[1,0], [1.063,3], [1.12,0.9], [1.8,5], [1.098,7.4]],
+     p:['UberX','أوبر أولوية','Uber Comfort','Uber Black','UberXL'], sv:[['Uber Wait & Save', 0.79], ['UberX Saver', 0.85]]},
+    // Careem on the same short trip (10.6 km, 13 min): Go 16.39 and 17.93, Budget 14.05 and 13.95, Comfort 20.98,
+    // Max 25.02. Business is Careem's top class: estimate.
+    {id:'careem', n:'كريم', c:'#2fb35b', q:'fit', r:{b:-4.65, k:1.874, m:0.15, min:10}, mu:[[1,0], null, [1.17,0], [1.6,0], [1.46,0]],
+     p:['كريم Go','','كريم Comfort','كريم Business','كريم Max'], sv:[['كريم Go توفير', 0.816]]},
+    // Bolt, Kaiian, SAMA and Eco Ride fitted to one real set of fares each on that trip (Dec 2026, night, no surge):
+    // Bolt 16 / Priority 19 / Wait & Save 15 / Comfort 19 / XL 23; SAMA Economy 15.75 / Lady 22.49;
+    // Kaiian Small 16 / Medium 27 / Family 36; Eco Ride Eco Lite 11.95 / Priority 15.93. Jeeny: no real fares yet.
+    // One trip each: the per-km rate is a guess shared with the others; people's reports correct it.
+    // Bolt Premium seen at 29 and 39 when Bolt was 16-19: about 1.9×.
+    {id:'bolt',   n:'بولت', c:'#1a9e63', q:'one', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], [1.19,0], [1.19,0], [1.9,0], [1.44,0]],
+     p:['Bolt','Bolt أولوية','Bolt راحة','Bolt Premium','Bolt XL'], sv:[['Bolt انتظر ووفر', 0.94]]},
+    {id:'jeeny',  n:'جيني', c:'#7b3fa0', q:'none', r:{b:0, k:1.5,   m:0.15, min:9},  mu:[[1,0], null, [1.25,0], null, [1.5,0]],
+     p:['جيني اقتصادي','','جيني مميز','','جيني عائلي']},
+    {id:'kaiian', n:'كيان', c:'#5b2d8e', q:'one', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], null, [1.69,0], null, [2.25,0]],
+     p:['كيان صغيرة','','كيان متوسطة','','كيان عائلية']},
+    {id:'sama',   n:'سما',  c:'#c99a06', q:'one', r:{b:0, k:1.302, m:0.15, min:9},  mu:[[1,0], null, null, null, null],
+     p:['سما اقتصادية','','','',''], sv:[['سما ليدي', 1.43]]},
+    {id:'ecoride', n:'إيكو رايد', c:'#d6338a', q:'one', r:{b:0, k:0.943, m:0.15, min:7},  mu:[[1,0], [1.33,0], null, null, null],
+     p:['إيكو لايت','إيكو أولوية','','','']}
+  ],
+
+  // Traffic levels: 0 normal, 1 busy, 2 rush hour. surge raises the estimate, slow stretches the trip time.
+  // Starting guesses, not measured: people's reports per traffic level correct them (fare_factors keeps t).
+  traffic: {labels:['عادي', 'زحمة', 'ذروة'], surge:[1, 1.15, 1.4], slow:[1, 1.25, 1.6]},
+
+  // When the roads are busy, by city, in local time (hours as decimals: 6.5 = 6:30). Days: 0 Sunday … 6 Saturday.
+  // Work days are Sunday to Thursday, so rush hour is only on those days. Hours are approximate (تقريباً), from
+  // the usual school and office times; change them here when reports show otherwise.
+  peaks: {
+    default: {work:[0, 1, 2, 3, 4], rush:[[7, 9], [16, 19]], busy:[[12, 15], [19, 23]], weekendBusy:[[17, 24]]},
+    riyadh:  {work:[0, 1, 2, 3, 4], rush:[[6.5, 9], [15.5, 19.5]], busy:[[12, 15.5], [19.5, 24]], weekendBusy:[[16, 24], [0, 1.5]]},
+    jeddah:  {work:[0, 1, 2, 3, 4], rush:[[7, 9], [16, 19]], busy:[[12, 15], [19, 24]], weekendBusy:[[17, 24], [0, 2]]}
+  },
+
+  // Areas with their own price factor (f) for trips that start or end inside them (r in km), such as airports.
+  // All 1 for now: no real fares show a difference yet. Put the measured factor here once reports do.
+  zones: [
+    {id:'ruh', n:'مطار الملك خالد', lat:24.9586, lon:46.7110, r:4, f:1},
+    {id:'jed', n:'مطار الملك عبدالعزيز', lat:21.6840, lon:39.1635, r:4, f:1},
+    {id:'ahb', n:'مطار أبها', lat:18.2417, lon:42.6538, r:3, f:1}
+  ]
+};

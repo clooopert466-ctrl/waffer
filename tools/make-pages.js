@@ -1,12 +1,14 @@
 // Builds the static route pages in r/ (one per popular trip) and sitemap.xml, for Google.
-// Run after changing PLACES, CITIES or BASE in app.js:  node tools/make-pages.js
+// Run after changing PLACES or CITIES in app.js, or the rates in pricing.js:  node tools/make-pages.js
 // Prices are the same starting estimates the app uses (standard class, normal traffic), shown as a range (±8% for apps fitted to several trips, ±15–22% for the rest; apps with no real fares are left out)
 // and marked approximate; the button opens the app with the trip filled in, where live corrections apply.
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), SITE = 'https://clooopert466-ctrl.github.io/waffer/';
 const src = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
 const grab = (start, end) => { const i = src.indexOf(start); const j = src.indexOf(end, i); if (i < 0 || j < 0) throw new Error('not found: ' + start); return src.slice(i + start.length, j + end.replace(/;$/, '').length); };
-const BASE = Function('return ' + grab('const BASE = ', '\n];'))();
+// Rates come from pricing.js (it sets window.WAFFER_PRICING).
+const win = {}; Function('window', fs.readFileSync(path.join(ROOT, 'pricing.js'), 'utf8'))(win);
+const BASE = win.WAFFER_PRICING.apps;
 const PLACES = Function('return ' + grab('const PLACES = ', '\n]'))().map(([name, sub, lat, lon, ic]) => ({name, sub, lat, lon, ic}));
 const CITIES = Function('return ' + grab('const CITIES = ', '\n];'))();
 const CN = {riyadh:'الرياض', jeddah:'جدة', makkah:'مكة المكرمة', madinah:'المدينة المنورة', dammam:'الدمام والخبر والظهران', abha:'أبها وخميس مشيط'};
