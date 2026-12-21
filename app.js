@@ -898,7 +898,7 @@ function openAsk(q, title) {
 }
 // Back on the page (tab shown again, page restored from the back cache, or reloaded): if an app was opened in the
 // last 3 hours, put the same trip back, select the option that was opened, and show a bar at the top that says
-// where the trip goes plus a price box above the order button. Asked once per trip and app.
+// the comparison is right where they left it. Once per trip and app.
 let returning = false;
 async function onReturn() {
   if (document.hidden || returning) return;
@@ -918,7 +918,7 @@ async function onReturn() {
       ui.keep = {app:v.q.app, product:v.q.product};
       await route();
     } else { ui.keep = {app:v.q.app, product:v.q.product}; drawResults(); }
-    showReturn(v.q);
+    // No question on return: customers are not asked for prices. The optional link under the list stays.
   } finally { returning = false; }
 }
 function showReturn(q) {
