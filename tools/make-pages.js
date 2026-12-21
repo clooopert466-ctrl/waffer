@@ -60,7 +60,11 @@ for (const pg of pages) {
   const desc = `سعر مشوار من ${f.name} إلى ${t.name} في ${CN[pg.city]} تقريباً بين ${lo} و ${hi} ريال. قارن أوبر وكريم وبولت وجيني وكيان وسما، بدون حساب.`;
   const go = `../?from=${f.lat},${f.lon}&fn=${encodeURIComponent(f.name)}&to=${t.lat},${t.lon}&tn=${encodeURIComponent(t.name)}&src=seo`;
   const rel = pages.filter(x => x !== pg && x.city === pg.city && (x.f === f || x.t === t)).slice(0, 8);
-  fs.writeFileSync(path.join(outDir, pg.file), head(title, desc, url(pg.file)) +
+  // FAQ structured data, so Google can show the answer under the result.
+  const ld = {'@context':'https://schema.org', '@type':'FAQPage', mainEntity:[{'@type':'Question',
+    name:`كم سعر مشوار من ${f.name} إلى ${t.name}؟`,
+    acceptedAnswer:{'@type':'Answer', text:`تقريباً بين ${lo} و ${hi} ريال للمشوار العادي حسب التطبيق والوقت، والمسافة حوالي ${km.toFixed(0)} كم.`}}]};
+  fs.writeFileSync(path.join(outDir, pg.file), head(title, desc, url(pg.file)).replace('</head>', `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script></head>`) +
     `<h1>كم سعر مشوار من ${esc(f.name)} إلى ${esc(t.name)}؟</h1>
 <p>في ${CN[pg.city]}، سعر المشوار العادي تقريباً بين <b>${lo}</b> و <b>${hi}</b> ريال حسب التطبيق والوقت.</p>
 <div class="facts"><span>حوالي <b>${km.toFixed(0)}</b> كم</span><span>حوالي <b>${Math.round(mins)}</b> دقيقة بدون زحمة</span></div>

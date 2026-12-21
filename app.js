@@ -120,6 +120,13 @@ async function loadCrowd() {
 }
 // Correction: this phone's own reports in this city first, then everyone's reports in this city
 // (this traffic level, then any time), then everyone's reports from all cities.
+// Where a product's price comes from: 'mine' (this phone's reports), 'crowd' (people's reports in this city or
+// overall) or '' (starting estimate only). Shown as a small badge so people know which prices are backed by reports.
+const priceSrc = (id, name, t) => {
+  const c = ui.city || 'other';
+  if (st.pf && st.pf[`${c}|${id}|${name}`]) return 'mine';
+  return CROWD[`${c}|${id}|${name}|${t}`] || CROWD[`${c}|${id}|${name}|`] || CROWD[`|${id}|${name}|${t}`] || CROWD[`|${id}|${name}|`] ? 'crowd' : '';
+};
 const crowdF = (id, name, t) => {
   const c = ui.city || 'other';
   return (st.pf && st.pf[`${c}|${id}|${name}`]) || CROWD[`${c}|${id}|${name}|${t}`] || CROWD[`${c}|${id}|${name}|`]
@@ -501,10 +508,10 @@ function drawResults() {
       const raw = Math.max(r.min * mu[0], (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mu[0] + mu[1]);
       const k = cal(a.id), p = raw * k.f * crowdF(a.id, a.p[c], t);
       if (st.maxP && p > st.maxP) continue;
-      list.push({a, c, raw, p, w:k.w, name:a.p[c], eta:etaFor(k, ETA[c])});
+      list.push({a, c, raw, p, w:k.w, name:a.p[c], src:priceSrc(a.id, a.p[c], t), eta:etaFor(k, ETA[c])});
       if (c === 0 && a.sv) for (const [svName, svF] of a.sv) {
         const sp = Math.max(r.min * svF, raw * svF) * k.f * crowdF(a.id, svName, t);
-        if (!(st.maxP && sp > st.maxP)) list.push({a, c, raw:raw * svF, p:sp, w:k.w, name:svName, saver:1, eta:etaFor(k, ETA.saver, 1.8)});
+        if (!(st.maxP && sp > st.maxP)) list.push({a, c, raw:raw * svF, p:sp, w:k.w, name:svName, saver:1, src:priceSrc(a.id, svName, t), eta:etaFor(k, ETA.saver, 1.8)});
       }
     }
   }
@@ -519,7 +526,7 @@ function drawResults() {
   $('res').innerHTML = list.map((x, j) => `<li><button type="button" data-i="${j}" aria-pressed="${j === ui.sel}">
       <span class="av" style="background:${x.a.c}">${x.a.n.charAt(0)}</span>
       <span><span class="nm">${x.name}</span><span class="sub"><span>${wait(x)}</span><span>${arr(x)}</span><span>👤 <bdi dir="ltr">${SEATS[x.c]}</bdi></span></span></span>
-      <span class="pr"><bdi dir="ltr">${Math.round(x.p)}</bdi><small>ريال</small></span>
+      <span class="pr"><bdi dir="ltr">${Math.round(x.p)}</bdi><small>ريال</small>${x.src ? `<small class="ok">✓ ${x.src === 'mine' ? 'من أسعارك' : 'من أسعار الناس'}</small>` : ''}</span>
     </button></li>`).join('');
   updBook(); chips();
 }
@@ -686,6 +693,17 @@ function askPrice() {
 }
 document.addEventListener('visibilitychange', askPrice);
 addEventListener('focus', askPrice);
+// Share this comparison: a link that opens the same trip (see tripFromLink at the bottom).
+$('shareTrip').addEventListener('click', async () => {
+  const a = ui.from, b = ui.to; if (!a || !b) return;
+  const cheapest = ui.list && ui.list.slice().sort((x, y) => x.p - y.p)[0];
+  const u = new URL(SITE);
+  u.search = new URLSearchParams({from:`${a.lat.toFixed(5)},${a.lon.toFixed(5)}`, fn:a.name === ME ? 'نقطة الانطلاق' : a.name,
+    to:`${b.lat.toFixed(5)},${b.lon.toFixed(5)}`, tn:b.name, src:'share'}).toString();
+  const text = `مشوار ${b.name}` + (cheapest ? `: أرخص خيار تقريباً ${Math.round(cheapest.p)} ريال (${cheapest.name}).` : '.') + ' قارن بنفسك في وفِّر:';
+  try { if (navigator.share) { await navigator.share({title:'وفِّر', text, url:u.href}); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text + ' ' + u.href); toast('نسخنا الرابط، الصقه لمن تبي'); } catch (e) { toast(u.href); }
+});
 $('shotLink').addEventListener('click', () => {
   const x = ui.list[ui.sel]; if (!x || !ui.route) return;
   openAsk(tripCtx(x), 'صحّح الأسعار من لقطة شاشة');
