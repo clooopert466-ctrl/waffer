@@ -851,24 +851,11 @@ function noApp(x) {
   a.onclick = () => { track('app_store_open', Object.assign({on:'fallback'}, evX(x))); savePending(x, a.href); setTimeout(() => $('noD').close(), 300); };
   $('noD').showModal();
 }
-$('bookGo').addEventListener('click', e => {
+// Straight to the app: no window in between. For apps whose link cannot carry the destination, it is copied
+// on the way out, so the person only has to paste it.
+$('bookGo').addEventListener('click', () => {
   const x = ui.list[ui.sel];
-  st.guided = st.guided || {};
-  const guide = x && !fillsDest(x) && STORE[x.a.id] && ui.to && (st.guided[x.a.id] || 0) < 2;
-  copyDest(x, guide);
-  // Apps other than Uber open on their home screen, without the destination. The first two times for each app,
-  // show how to paste it before leaving; after that, go straight there.
-  if (guide) {
-    e.preventDefault();
-    st.guided[x.a.id] = (st.guided[x.a.id] || 0) + 1; save();
-    $('goH').textContent = `نسخنا الوجهة 📋`;
-    $('goDest').textContent = ui.to.name;
-    $('goApp').textContent = x.a.n;
-    const g = $('goA'); g.href = $('bookGo').href; g.target = $('bookGo').target; g.textContent = `افتح ${x.a.n}`;
-    g.onclick = () => { launch(x, g.href); setTimeout(() => $('goD').close(), 300); };
-    $('goD').showModal();
-    return;
-  }
+  copyDest(x, true);
   launch(x, $('bookGo').getAttribute('href'));
 });
 function tripCtx(x) {
