@@ -68,7 +68,7 @@ for (const pg of pages) {
   const lo = Math.round(list[0].p * 0.9), hi = Math.round(list[list.length - 1].p * 1.1);
   const tc = cityOf(t), where = tc === pg.city || !CN[tc] ? `في ${CN[pg.city]}` : `بين ${CN[pg.city]} و${CN[tc]}`;
   const title = `كم سعر مشوار من ${f.name} إلى ${t.name}؟ | وفِّر`;
-  const desc = `سعر مشوار من ${f.name} إلى ${t.name} ${where} تقريباً بين ${lo} و ${hi} ريال. قارن أوبر وكريم وبولت وجيني وكيان وسما، بدون حساب.`;
+  const desc = `سعر مشوار من ${f.name} إلى ${t.name} ${where} تقريباً بين ${lo} و ${hi} ريال. قارن أوبر وكريم وبولت وجيني وكيان وسما وإيكو رايد، بدون حساب.`;
   const go = `../?from=${f.lat},${f.lon}&fn=${encodeURIComponent(f.name)}&to=${t.lat},${t.lon}&tn=${encodeURIComponent(t.name)}&src=seo`;
   const rel = pages.filter(x => x !== pg && (x.f === f || x.t === t || x.f === t)).slice(0, 8);
   // FAQ structured data, so Google can show the answer under the result.

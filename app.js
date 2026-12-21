@@ -15,19 +15,21 @@ const BASE = [
   // Max 25.02. Business is Careem's top class: estimate.
   {id:'careem', n:'كريم', c:'#2fb35b', r:{b:-4.65, k:1.874, m:0.15, min:10}, mu:[[1,0], null, [1.17,0], [1.6,0], [1.46,0]],
    p:['كريم Go','','كريم Comfort','كريم Business','كريم Max'], sv:[['كريم Go توفير', 0.816]]},
-  // Bolt, Jeeny, Kaiian and SAMA fitted to one real set of fares each on that trip (Dec 2026, night, no surge):
-  // Bolt 16 / Priority 19 / Wait & Save 15 / Comfort 19 / XL 23; Jeeny Economy 15.75 / Lady 22.49;
-  // Kaiian Small 16 / Medium 27 / Family 36; SAMA Eco Lite 11.95 / Priority 15.93.
+  // Bolt, Kaiian, SAMA and Eco Ride fitted to one real set of fares each on that trip (Dec 2026, night, no surge):
+  // Bolt 16 / Priority 19 / Wait & Save 15 / Comfort 19 / XL 23; SAMA Economy 15.75 / Lady 22.49;
+  // Kaiian Small 16 / Medium 27 / Family 36; Eco Ride Eco Lite 11.95 / Priority 15.93. Jeeny: no real fares yet.
   // One trip each: the per-km rate is a guess shared with the others; people's reports correct it.
   // Bolt Premium seen at 29 and 39 when Bolt was 16-19: about 1.9×.
   {id:'bolt',   n:'بولت', c:'#1a9e63', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], [1.19,0], [1.19,0], [1.9,0], [1.44,0]],
    p:['Bolt','Bolt أولوية','Bolt راحة','Bolt Premium','Bolt XL'], sv:[['Bolt انتظر ووفر', 0.94]]},
-  {id:'jeeny',  n:'جيني', c:'#f5a300', r:{b:0, k:1.302, m:0.15, min:9},  mu:[[1,0], null, null, null, null],
-   p:['جيني اقتصادية','','','',''], sv:[['جيني ليدي', 1.43]]},
+  {id:'jeeny',  n:'جيني', c:'#7b3fa0', r:{b:0, k:1.5,   m:0.15, min:9},  mu:[[1,0], null, [1.25,0], null, [1.5,0]],
+   p:['جيني اقتصادي','','جيني مميز','','جيني عائلي']},
   {id:'kaiian', n:'كيان', c:'#5b2d8e', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], null, [1.69,0], null, [2.25,0]],
    p:['كيان صغيرة','','كيان متوسطة','','كيان عائلية']},
-  {id:'sama',   n:'سما',  c:'#d6338a', r:{b:0, k:0.943, m:0.15, min:7},  mu:[[1,0], [1.33,0], null, null, null],
-   p:['سما إيكو لايت','سما أولوية','','','']}
+  {id:'sama',   n:'سما',  c:'#c99a06', r:{b:0, k:1.302, m:0.15, min:9},  mu:[[1,0], null, null, null, null],
+   p:['سما اقتصادية','','','',''], sv:[['سما ليدي', 1.43]]},
+  {id:'ecoride', n:'إيكو رايد', c:'#d6338a', r:{b:0, k:0.943, m:0.15, min:7},  mu:[[1,0], [1.33,0], null, null, null],
+   p:['إيكو لايت','إيكو أولوية','','','']}
 ];
 // Uber documents a link that opens a trip with the destination filled in; Bolt's old Taxify link does the same on iPhone.
 // For the others there is no official link: we copy the destination and open the app's store page
@@ -39,7 +41,8 @@ const STORE = {
   bolt:  {ios:'https://apps.apple.com/sa/app/id675033630', android:'https://play.google.com/store/apps/details?id=ee.mtakso.client', pkg:'ee.mtakso.client', scheme:'bolt://'},
   jeeny: {ios:'https://apps.apple.com/sa/app/id1178701124', android:'https://play.google.com/store/search?q=Jeeny&c=apps', scheme:'jeeny://'},
   kaiian:{ios:'https://apps.apple.com/sa/app/id1159653667', android:'https://play.google.com/store/search?q=Kaiian&c=apps'},
-  sama:  {ios:'https://apps.apple.com/sa/app/id1605081866', android:'https://play.google.com/store/search?q=SAMA%20rides&c=apps'}
+  sama:  {ios:'https://apps.apple.com/sa/app/id1605081866', android:'https://play.google.com/store/search?q=SAMA%20rides&c=apps'},
+  ecoride:{ios:'https://apps.apple.com/sa/app/id6710196191', android:'https://play.google.com/store/search?q=Eco%20Ride&c=apps'}
 };
 const PAL = ['#7b61ff','#0099cc','#e0559b','#8a6d3b','#2e7d6b','#c2185b'];
 // Classes: 0 standard, 1 priority (faster pickup), 2 comfort, 3 luxury (Black), 4 family (XL).
@@ -803,9 +806,10 @@ const NAMES = {
         [/أولوية|اولوية|priority/i, 'أوبر أولوية'], [/black|بلاك/i, 'Uber Black'], [/uberx|uber x/i, 'UberX']],
   careem:[[/توفير|budget/i, 'كريم Go توفير'], [/الكبيرة|max|big/i, 'كريم Max'], [/business|أعمال/i, 'كريم Business'], [/comfort|راحة/i, 'كريم Comfort'], [/الأساسية|الاساسية|\bgo\b/i, 'كريم Go']],
   bolt:[[/xl/i, 'Bolt XL'], [/premium|بريميوم/i, 'Bolt Premium'], [/انتظر|wait/i, 'Bolt انتظر ووفر'], [/أولوية|اولوية|priority/i, 'Bolt أولوية'], [/comfort|كومفورت|راحة/i, 'Bolt راحة'], [/bolt|economy|اقتصادي/i, 'Bolt']],
-  jeeny:[[/ليدي|lady/i, 'جيني ليدي'], [/اقتصادي|economy/i, 'جيني اقتصادية']],
+  jeeny:[[/عائلي|family/i, 'جيني عائلي'], [/مميز|premium/i, 'جيني مميز'], [/اقتصادي|economy/i, 'جيني اقتصادي']],
   kaiian:[[/عائلي|family/i, 'كيان عائلية'], [/متوسط|medium/i, 'كيان متوسطة'], [/صغير|small/i, 'كيان صغيرة']],
-  sama:[[/أولوية|اولوية|priority/i, 'سما أولوية'], [/إيكو|ايكو|eco/i, 'سما إيكو لايت']]
+  sama:[[/ليدي|lady/i, 'سما ليدي'], [/اقتصادي|economy/i, 'سما اقتصادية']],
+  ecoride:[[/أولوية|اولوية|priority/i, 'إيكو أولوية'], [/إيكو|ايكو|eco/i, 'إيكو لايت']]
 };
 const toLatin = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫]/g, '.');
 function priceOf(txt) {
@@ -819,7 +823,7 @@ async function readShot(file, appHint) {
   const lines = [];
   for (const b of data.blocks || []) for (const p of b.paragraphs) for (const l of p.lines) lines.push(l);
   const all = lines.map(l => l.text).join(' ');
-  const app = /uber/i.test(all) ? 'uber' : /careem|كريم/i.test(all) ? 'careem' : /bolt/i.test(all) ? 'bolt' : /jeeny|جيني/i.test(all) ? 'jeeny' : /kaiian|كيان/i.test(all) ? 'kaiian' : /\bsama\b|سما/i.test(all) ? 'sama' : appHint;
+  const app = /uber/i.test(all) ? 'uber' : /careem|كريم/i.test(all) ? 'careem' : /bolt/i.test(all) ? 'bolt' : /jeeny|جيني/i.test(all) ? 'jeeny' : /kaiian|كيان/i.test(all) ? 'kaiian' : /\bsama\b|سما/i.test(all) ? 'sama' : /إيكو لايت|ايكو لايت|eco ?ride/i.test(all) ? 'ecoride' : appHint;
   const W = Math.max(...(data.blocks || []).map(b => b.bbox.x1), 300), seen = new Set(), rows = [];
   for (const l of lines) {
     const txt = l.text.replace(/[\u200e\u200f]/g, '').trim();

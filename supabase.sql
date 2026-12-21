@@ -80,3 +80,8 @@ revoke all on public.visits_daily, public.visits_sources from anon, authenticate
 alter table public.fares drop constraint if exists fares_city_check;
 alter table public.fares add constraint fares_city_check
   check (city in ('riyadh','jeddah','makkah','madinah','dammam','abha','other'));
+
+-- ---------- Eco Ride ----------
+alter table public.fares drop constraint if exists fares_app_check;
+alter table public.fares add constraint fares_app_check
+  check (app in ('uber','careem','bolt','jeeny','kaiian','sama','ecoride'));
