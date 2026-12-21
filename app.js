@@ -503,9 +503,9 @@ function updBook() {
   $('bookGo').target = /^https?:/.test(href) ? '_blank' : '_self';
   $('bookGo').textContent = `اطلب في ${x.a.n}، ${Math.round(x.p)} ريال`;
 }
-async function copyDest(x) {
+async function copyDest(x, quiet) {
   if (!x || x.a.id === 'uber' || !STORE[x.a.id] || !ui.to) return;
-  try { await navigator.clipboard.writeText(ui.to.name); toast('نسخنا الوجهة، الصقها في ' + x.a.n); } catch (e) {}
+  try { await navigator.clipboard.writeText(ui.to.name); if (!quiet) toast('نسخنا الوجهة، الصقها في ' + x.a.n); } catch (e) {}
 }
 
 // ---------- results ----------
@@ -685,10 +685,27 @@ $('res').addEventListener('click', e => {
   $$('#res button[data-i]').forEach(x => x.setAttribute('aria-pressed', x === b));
   updBook(); chips();
 });
-$('bookGo').addEventListener('click', () => {
-  const x = ui.list[ui.sel]; copyDest(x);
-  // remember what was opened, so we can ask for the app's price when the person comes back
-  if (x && !x.a.mine && ui.route) ui.ask = Object.assign(tripCtx(x), {at:Date.now()});
+// remember what was opened, so we can ask for the app's price when the person comes back
+const rememberAsk = x => { if (x && !x.a.mine && ui.route) ui.ask = Object.assign(tripCtx(x), {at:Date.now()}); };
+$('bookGo').addEventListener('click', e => {
+  const x = ui.list[ui.sel];
+  st.guided = st.guided || {};
+  const guide = x && x.a.id !== 'uber' && STORE[x.a.id] && ui.to && (st.guided[x.a.id] || 0) < 2;
+  copyDest(x, guide);
+  // Apps other than Uber open on their home screen, without the destination. The first two times for each app,
+  // show how to paste it before leaving; after that, go straight there.
+  if (guide) {
+    e.preventDefault();
+    st.guided[x.a.id] = (st.guided[x.a.id] || 0) + 1; save();
+    $('goH').textContent = `نسخنا الوجهة 📋`;
+    $('goDest').textContent = ui.to.name;
+    $('goApp').textContent = x.a.n;
+    const g = $('goA'); g.href = $('bookGo').href; g.target = $('bookGo').target; g.textContent = `افتح ${x.a.n}`;
+    g.onclick = () => { rememberAsk(x); setTimeout(() => $('goD').close(), 300); };
+    $('goD').showModal();
+    return;
+  }
+  rememberAsk(x);
 });
 function tripCtx(x) {
   const now = ui.when || new Date();

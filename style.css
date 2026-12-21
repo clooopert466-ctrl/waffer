@@ -82,6 +82,9 @@ dialog label{display:block;font-size:14px;color:var(--mut);margin:8px 0 4px}
 .row>*{flex:1}
 .pri{background:var(--acc);color:#fff;font-weight:800;border-radius:12px;min-height:46px;display:flex;align-items:center;justify-content:center;text-decoration:none}
 .pri.big{margin:12px 0 4px;font-size:17px}
+.goD .dest{background:var(--card);border-radius:12px;padding:10px 12px;font-weight:700;margin:8px 0}
+.goD .steps{margin:10px 0 0;padding-inline-start:22px;line-height:2}
+.goD .ghost{background:var(--card)}
 .ghost{background:none;border:1px solid var(--line)}
 .toggles{display:grid;gap:6px}
 .toggles label{display:flex;align-items:center;justify-content:space-between;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:12px;color:var(--ink);font-size:16px}
