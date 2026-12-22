@@ -18,8 +18,8 @@ window.WAFFER_PRICING = {
      // ~1 km 12.95/9.91/8.13 (Comfort 16.99, Black 27.98) · Rashid Mall 15.1 km 25.96/20.92/19.61 (Comfort 32.97)
      // · Mall of Dhahran 17.8 km 25.96/19.91/19.38 (XL 31.97, Comfort 32.97) · DMM 60.2 km 116.96/98.91/79.21 (XL 163.97).
      // In town X ≈ 12.3 + 0.82/km; the airport is ~1.9× that line: zone dmm.
-     cities:{dammam:{r:{b:12.3, k:0.82, m:0, min:12.9}, mu:[[1,0], [1.063,3], [1.27,0], [1.8,5], [1.23,0]],
-       sv:[['Uber Wait & Save', 0.75], ['UberX Saver', 0.80]]}}},
+     cities:{dammam:{r:{b:12.3, k:0.82, m:0, min:10}, mu:[[1,0], [1.063,3], [1.27,0], [1.8,5], [1.23,0]],
+       sv:[['Uber Wait & Save', 0.87, -3], ['UberX Saver', 0.80]]}}},
     // Careem on the same short trip (10.6 km, 13 min): Go 16.39 and 17.93, Budget 14.05 and 13.95, Comfort 20.98,
     // Max 25.02. Business is Careem's top class: estimate.
     {id:'careem', n:'كريم', c:'#2fb35b', q:'fit', r:{b:-4.65, k:1.874, m:0.15, min:10}, mu:[[1,0], null, [1.17,0], [1.6,0], [1.46,0]],
@@ -37,10 +37,10 @@ window.WAFFER_PRICING = {
      p:['Bolt','Bolt أولوية','Bolt راحة','Bolt Premium','Bolt XL'], sv:[['Bolt انتظر ووفر', 0.94]],
      // Eastern Province (Khobar, Al Khuzama, Tue 22 Dec 2026 11:56), Bolt/Priority/Comfort/Wait&Save/Premium:
      // ~1 km 11/17/13/11/17 · Rashid Mall 15.1 km 25/39/29/22/39 · Mall of Dhahran 17.8 km 29/45/29/25/69
-     // · DMM 60.2 km 99/159/119/89/159. In town Bolt = 9.85 + 1.046/km; priority ≈ 1.56×, comfort ≈ 1.15×,
-     // Wait & Save ≈ 0.88×, Premium ≈ 1.6× (69 once). Airport ~1.36× the line: zone dmm.
-     cities:{dammam:{q:'fit', r:{b:9.85, k:1.046, m:0, min:11}, mu:[[1,0], [1.56,0], [1.15,0], [1.6,0], [1.44,0]],
-       sv:[['Bolt انتظر ووفر', 0.88]]}}},
+     // · DMM 60.2 km 99/159/119/89/159. In town Bolt = 9.85 + 1.046/km; priority ≈ 1.56×, comfort ≈ 1.11×,
+     // Wait & Save ≈ 0.85× + 1, Premium ≈ 1.6× (69 once). Airport ~1.36× the line: zone dmm.
+     cities:{dammam:{q:'fit', r:{b:9.85, k:1.046, m:0, min:11}, mu:[[1,0], [1.56,0], [1.11,0], [1.6,0], [1.44,0]],
+       sv:[['Bolt انتظر ووفر', 0.85, 1]]}}},
     // Jeeny (pink app, "Eco Lite" and "Priority", Jeeny MAX): quotes from the owner's phone (Khobar, Al Khuzama,
     // Tue 22 Dec 2026 11:33-11:40), road km: ~2 km 7.94/10.17 · ~16 km 19.82/26.56 · Dhahran Mall 17.8 km 22.46/30.11
     // · DMM airport 60.2 km 77.75/100.78 (and 77.52/100.47: Jeeny names that pin "Dammam Principality").
@@ -85,6 +85,6 @@ window.WAFFER_PRICING = {
     {id:'ruh', n:'مطار الملك خالد', lat:24.9586, lon:46.7110, r:4, f:1},
     {id:'jed', n:'مطار الملك عبدالعزيز', lat:21.6840, lon:39.1635, r:4, f:1},
     {id:'ahb', n:'مطار أبها', lat:18.2417, lon:42.6538, r:3, f:1},
-    {id:'dmm', n:'مطار الملك فهد', lat:26.4688, lon:49.7968, r:5, f:1, apps:{kaiian:1.17, jeeny:1.3, uber:1.9, careem:1.66, bolt:1.36, 'careem|كريم Go توفير':1.21}}
+    {id:'dmm', n:'مطار الملك فهد', lat:26.4688, lon:49.7968, r:5, f:1, apps:{kaiian:1.17, jeeny:1.3, uber:1.9, 'uber|Uber Wait & Save':1.56, 'uber|UberXL':2.16, careem:1.66, bolt:1.36, 'careem|كريم Go توفير':1.21}}
   ]
 };
