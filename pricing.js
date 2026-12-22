@@ -20,13 +20,18 @@ window.WAFFER_PRICING = {
      p:['كريم Go','','كريم Comfort','كريم Business','كريم Max'], sv:[['كريم Go توفير', 0.816]]},
     // Bolt, Kaiian, SAMA and Eco Ride fitted to one real set of fares each on that trip (Dec 2026, night, no surge):
     // Bolt 16 / Priority 19 / Wait & Save 15 / Comfort 19 / XL 23; SAMA Economy 15.75 / Lady 22.49;
-    // Kaiian (old, replaced below) Small 16 / Medium 27 / Family 36; Eco Ride Eco Lite 11.95 / Priority 15.93. Jeeny: no real fares yet.
+    // Kaiian (old, replaced below) Small 16 / Medium 27 / Family 36; Jeeny Eco Lite 11.95 / Priority 15.93.
     // One trip each: the per-km rate is a guess shared with the others; people's reports correct it.
     // Bolt Premium seen at 29 and 39 when Bolt was 16-19: about 1.9×.
     {id:'bolt',   n:'بولت', c:'#1a9e63', q:'one', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], [1.19,0], [1.19,0], [1.9,0], [1.44,0]],
      p:['Bolt','Bolt أولوية','Bolt راحة','Bolt Premium','Bolt XL'], sv:[['Bolt انتظر ووفر', 0.94]]},
-    {id:'jeeny',  n:'جيني', c:'#7b3fa0', q:'none', r:{b:0, k:1.5,   m:0.15, min:9},  mu:[[1,0], null, [1.25,0], null, [1.5,0]],
-     p:['جيني اقتصادي','','جيني مميز','','جيني عائلي']},
+    // Jeeny (pink app, "Eco Lite" and "Priority", Jeeny MAX): 3 quotes from the owner's phone (Khobar, Al Khuzama,
+    // Tue 22 Dec 2026 11:33): ~2 km 7.94/10.17 · ~16 km (Khobar centre) 19.82/26.56 · ~40 km (Dammam) 77.52/100.47.
+    // In town: 4 + 0.99/km, min 8; priority ≈ 1.31×. The Dammam quote is far above that line (about 1.9/km):
+    // maybe a charge for leaving the city; not modelled yet, so the range stays wide (q 'one') until more quotes.
+    // The earlier "Eco Lite 11.95 / Priority 15.93" set was Jeeny too, not Eco Ride.
+    {id:'jeeny',  n:'جيني', c:'#d6338a', q:'one', r:{b:4, k:0.99, m:0, min:8},  mu:[[1,0], [1.31,0], null, null, null],
+     p:['جيني إيكو لايت','جيني الأولوية','','','']},
     // Kaiian fitted to 5 quotes from the owner's phone (Khobar, Al Khuzama, Tue 22 Dec 2026 11:20, no rush), road km:
     // 8.7 km 15/19/21 · 15.1 km 24/30/34 · 33.1 km 44/55/67 · 39.5 km 56/69/86 · DMM airport 60.2 km 96/117/134
     // (small/medium/family). Small = 4 + 1.275/km within ±5% (no visible per-minute part); medium ≈ 1.24×,
@@ -40,8 +45,9 @@ window.WAFFER_PRICING = {
     // family ≈ 1.61× (one quote). No airport extra seen.
     {id:'sama',   n:'سما',  c:'#c99a06', q:'fit', r:{b:7.7, k:0.894, m:0, min:8},  mu:[[1,0], null, [1.38,0], [1.72,0], [1.61,0]],
      p:['سما اقتصادية','','سما كومفورت','سما فاخرة','سما عائلية'], sv:[['سما ليدي', 1.16, 4.6]]},
-    {id:'ecoride', n:'إيكو رايد', c:'#d6338a', q:'one', r:{b:0, k:0.943, m:0.15, min:7},  mu:[[1,0], [1.33,0], null, null, null],
-     p:['إيكو لايت','إيكو أولوية','','','']}
+    // Eco Ride: no real quotes yet (the Eco Lite set above was Jeeny's): its price is shown as "inside the app".
+    {id:'ecoride', n:'إيكو رايد', c:'#2e8b57', q:'none', r:{b:4, k:1.0, m:0, min:8},  mu:[[1,0], null, null, null, null],
+     p:['إيكو رايد','','','','']}
   ],
 
   // Traffic levels: 0 normal, 1 busy, 2 rush hour. surge raises the estimate, slow stretches the trip time.

@@ -1140,10 +1140,10 @@ const NAMES = {
         [/أولوية|اولوية|priority/i, 'أوبر أولوية'], [/black|بلاك/i, 'Uber Black'], [/uberx|uber x/i, 'UberX']],
   careem:[[/توفير|budget/i, 'كريم Go توفير'], [/الكبيرة|max|big/i, 'كريم Max'], [/business|أعمال/i, 'كريم Business'], [/comfort|راحة/i, 'كريم Comfort'], [/الأساسية|الاساسية|\bgo\b/i, 'كريم Go']],
   bolt:[[/xl/i, 'Bolt XL'], [/premium|بريميوم/i, 'Bolt Premium'], [/انتظر|wait/i, 'Bolt انتظر ووفر'], [/أولوية|اولوية|priority/i, 'Bolt أولوية'], [/comfort|كومفورت|راحة/i, 'Bolt راحة'], [/bolt|economy|اقتصادي/i, 'Bolt']],
-  jeeny:[[/عائلي|family/i, 'جيني عائلي'], [/مميز|premium/i, 'جيني مميز'], [/اقتصادي|economy/i, 'جيني اقتصادي']],
+  jeeny:[[/أولوية|اولوية|priority/i, 'جيني الأولوية'], [/إيكو|ايكو|eco|lite|لايت/i, 'جيني إيكو لايت']],
   kaiian:[[/عائلي|family/i, 'كيان عائلية'], [/متوسط|medium/i, 'كيان متوسطة'], [/صغير|small/i, 'كيان صغيرة']],
-  sama:[[/ليدي|lady/i, 'سما ليدي'], [/اقتصادي|economy/i, 'سما اقتصادية']],
-  ecoride:[[/أولوية|اولوية|priority/i, 'إيكو أولوية'], [/إيكو|ايكو|eco/i, 'إيكو لايت']]
+  sama:[[/ليدي|lady/i, 'سما ليدي'], [/عائلي|family/i, 'سما عائلية'], [/black|فاخرة/i, 'سما فاخرة'], [/كومفورت|comfort/i, 'سما كومفورت'], [/اقتصادي|economy/i, 'سما اقتصادية']],
+  ecoride:[[/.*/, 'إيكو رايد']]
 };
 const toLatin = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫]/g, '.');
 function priceOf(txt) {
@@ -1157,7 +1157,7 @@ async function readShot(file, appHint) {
   const lines = [];
   for (const b of data.blocks || []) for (const p of b.paragraphs) for (const l of p.lines) lines.push(l);
   const all = lines.map(l => l.text).join(' ');
-  const app = /uber/i.test(all) ? 'uber' : /careem|كريم/i.test(all) ? 'careem' : /bolt/i.test(all) ? 'bolt' : /jeeny|جيني/i.test(all) ? 'jeeny' : /kaiian|كيان/i.test(all) ? 'kaiian' : /\bsama\b|سما/i.test(all) ? 'sama' : /إيكو لايت|ايكو لايت|eco ?ride/i.test(all) ? 'ecoride' : appHint;
+  const app = /uber/i.test(all) ? 'uber' : /careem|كريم/i.test(all) ? 'careem' : /bolt/i.test(all) ? 'bolt' : /jeeny|جيني/i.test(all) ? 'jeeny' : /kaiian|كيان/i.test(all) ? 'kaiian' : /\bsama\b|سما/i.test(all) ? 'sama' : /إيكو لايت|ايكو لايت|jeeny max/i.test(all) ? 'jeeny' : /eco ?ride|إيكو رايد|ايكو رايد/i.test(all) ? 'ecoride' : appHint;
   const W = Math.max(...(data.blocks || []).map(b => b.bbox.x1), 300), seen = new Set(), rows = [];
   for (const l of lines) {
     const txt = l.text.replace(/[\u200e\u200f]/g, '').trim();
