@@ -25,12 +25,12 @@ window.WAFFER_PRICING = {
     // Bolt Premium seen at 29 and 39 when Bolt was 16-19: about 1.9×.
     {id:'bolt',   n:'بولت', c:'#1a9e63', q:'one', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], [1.19,0], [1.19,0], [1.9,0], [1.44,0]],
      p:['Bolt','Bolt أولوية','Bolt راحة','Bolt Premium','Bolt XL'], sv:[['Bolt انتظر ووفر', 0.94]]},
-    // Jeeny (pink app, "Eco Lite" and "Priority", Jeeny MAX): 3 quotes from the owner's phone (Khobar, Al Khuzama,
-    // Tue 22 Dec 2026 11:33): ~2 km 7.94/10.17 · ~16 km (Khobar centre) 19.82/26.56 · ~40 km (Dammam) 77.52/100.47.
-    // In town: 4 + 0.99/km, min 8; priority ≈ 1.31×. The Dammam quote is far above that line (about 1.9/km):
-    // maybe a charge for leaving the city; not modelled yet, so the range stays wide (q 'one') until more quotes.
+    // Jeeny (pink app, "Eco Lite" and "Priority", Jeeny MAX): quotes from the owner's phone (Khobar, Al Khuzama,
+    // Tue 22 Dec 2026 11:33-11:40), road km: ~2 km 7.94/10.17 · ~16 km 19.82/26.56 · Dhahran Mall 17.8 km 22.46/30.11
+    // · DMM airport 60.2 km 77.75/100.78 (and 77.52/100.47: Jeeny names that pin "Dammam Principality").
+    // In town: 6.1 + 0.893/km, min 8; priority ≈ 1.31×; the airport is ~30% above the line: zone dmm.
     // The earlier "Eco Lite 11.95 / Priority 15.93" set was Jeeny too, not Eco Ride.
-    {id:'jeeny',  n:'جيني', c:'#d6338a', q:'one', r:{b:4, k:0.99, m:0, min:8},  mu:[[1,0], [1.31,0], null, null, null],
+    {id:'jeeny',  n:'جيني', c:'#d6338a', q:'fit', r:{b:6.1, k:0.893, m:0, min:8},  mu:[[1,0], [1.31,0], null, null, null],
      p:['جيني إيكو لايت','جيني الأولوية','','','']},
     // Kaiian fitted to 5 quotes from the owner's phone (Khobar, Al Khuzama, Tue 22 Dec 2026 11:20, no rush), road km:
     // 8.7 km 15/19/21 · 15.1 km 24/30/34 · 33.1 km 44/55/67 · 39.5 km 56/69/86 · DMM airport 60.2 km 96/117/134
@@ -64,11 +64,11 @@ window.WAFFER_PRICING = {
   },
 
   // Areas with their own price factor (f) for trips that start or end inside them (r in km), such as airports.
-  // f applies to every app; apps:{id:factor} overrides it for one app when measured. Only Kaiian at DMM so far.
+  // f applies to every app; apps:{id:factor} overrides it for one app when measured. Kaiian and Jeeny at DMM so far.
   zones: [
     {id:'ruh', n:'مطار الملك خالد', lat:24.9586, lon:46.7110, r:4, f:1},
     {id:'jed', n:'مطار الملك عبدالعزيز', lat:21.6840, lon:39.1635, r:4, f:1},
     {id:'ahb', n:'مطار أبها', lat:18.2417, lon:42.6538, r:3, f:1},
-    {id:'dmm', n:'مطار الملك فهد', lat:26.4688, lon:49.7968, r:5, f:1, apps:{kaiian:1.17}}
+    {id:'dmm', n:'مطار الملك فهد', lat:26.4688, lon:49.7968, r:5, f:1, apps:{kaiian:1.17, jeeny:1.3}}
   ]
 };
