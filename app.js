@@ -520,7 +520,7 @@ function trafficAt(dt, city = ui.city) {
   return 0;
 }
 // Price factor of the areas the trip starts or ends in (airports…), from pricing.js. 1 when none applies.
-const zoneF = () => (PRICING.zones || []).reduce((f, z) => f * ((ui.from && hav(z, ui.from) < z.r) || (ui.to && hav(z, ui.to) < z.r) ? z.f : 1), 1);
+const zoneF = id => (PRICING.zones || []).reduce((f, z) => f * ((ui.from && hav(z, ui.from) < z.r) || (ui.to && hav(z, ui.to) < z.r) ? ((z.apps && z.apps[id]) || z.f) : 1), 1);
 const hm = d => d.toLocaleTimeString('ar-SA-u-nu-latn', {hour:'numeric', minute:'2-digit'});
 
 // ---------- road distance ----------
@@ -708,7 +708,6 @@ function drawResults() {
   facts.push(`<button type="button" id="refresh" class="refresh" aria-label="حدّث الأسعار، آخر تحديث ${hm(new Date(ui.updated))}">↻</button>`);
   $('trip').innerHTML = facts.join('');
   const fc = filterCount(); $('fcount').textContent = fc; $('fcount').classList.toggle('hide', !fc);
-  const zf = zoneF();
   let list = [];
   for (const a of APPS) {
     if (st.off.includes(a.id)) continue;
@@ -718,10 +717,10 @@ function drawResults() {
       const mu = mult(c, a); if (!mu) continue;
       const r = rate(a);
       const raw = Math.max(r.min * mu[0], (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mu[0] + mu[1]);
-      const k = cal(a.id), p = raw * zf * k.f * crowdF(a.id, a.p[c], t);
+      const k = cal(a.id), p = raw * zoneF(a.id) * k.f * crowdF(a.id, a.p[c], t);
       list.push({a, c, raw, p, w:k.w, name:a.p[c], src:priceSrc(a.id, a.p[c], t), eta:etaFor(k, ETA[c])});
       if (c === 0 && a.sv) for (const [svName, svF] of a.sv) {
-        const sp = Math.max(r.min * svF, raw * svF) * zf * k.f * crowdF(a.id, svName, t);
+        const sp = Math.max(r.min * svF, raw * svF) * zoneF(a.id) * k.f * crowdF(a.id, svName, t);
         list.push({a, c, raw:raw * svF, p:sp, w:k.w, name:svName, saver:1, svF, src:priceSrc(a.id, svName, t), eta:etaFor(k, ETA.saver, 1.8)});
       }
     }
@@ -764,7 +763,7 @@ function priceAt(x, t) {
   const R = ui.route, mins = R.mins * SLOW[t], r = rate(x.a), mu = mult(x.c, x.a); if (!mu) return Infinity;
   let raw = Math.max(r.min * mu[0], (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mu[0] + mu[1]);
   if (x.saver) raw = Math.max(r.min * x.svF, raw * x.svF);
-  return raw * zoneF() * cal(x.a.id).f * crowdF(x.a.id, x.name, t);
+  return raw * zoneF(x.a.id) * cal(x.a.id).f * crowdF(x.a.id, x.name, t);
 }
 function laterTip(list) {
   const start = ui.when || new Date(), t0 = trafficAt(start); if (!t0 || !list.length) return null;

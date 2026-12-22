@@ -20,14 +20,18 @@ window.WAFFER_PRICING = {
      p:['كريم Go','','كريم Comfort','كريم Business','كريم Max'], sv:[['كريم Go توفير', 0.816]]},
     // Bolt, Kaiian, SAMA and Eco Ride fitted to one real set of fares each on that trip (Dec 2026, night, no surge):
     // Bolt 16 / Priority 19 / Wait & Save 15 / Comfort 19 / XL 23; SAMA Economy 15.75 / Lady 22.49;
-    // Kaiian Small 16 / Medium 27 / Family 36; Eco Ride Eco Lite 11.95 / Priority 15.93. Jeeny: no real fares yet.
+    // Kaiian (old, replaced below) Small 16 / Medium 27 / Family 36; Eco Ride Eco Lite 11.95 / Priority 15.93. Jeeny: no real fares yet.
     // One trip each: the per-km rate is a guess shared with the others; people's reports correct it.
     // Bolt Premium seen at 29 and 39 when Bolt was 16-19: about 1.9×.
     {id:'bolt',   n:'بولت', c:'#1a9e63', q:'one', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], [1.19,0], [1.19,0], [1.9,0], [1.44,0]],
      p:['Bolt','Bolt أولوية','Bolt راحة','Bolt Premium','Bolt XL'], sv:[['Bolt انتظر ووفر', 0.94]]},
     {id:'jeeny',  n:'جيني', c:'#7b3fa0', q:'none', r:{b:0, k:1.5,   m:0.15, min:9},  mu:[[1,0], null, [1.25,0], null, [1.5,0]],
      p:['جيني اقتصادي','','جيني مميز','','جيني عائلي']},
-    {id:'kaiian', n:'كيان', c:'#5b2d8e', q:'one', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], null, [1.69,0], null, [2.25,0]],
+    // Kaiian fitted to 5 quotes from the owner's phone (Khobar, Al Khuzama, Tue 22 Dec 2026 11:20, no rush), road km:
+    // 8.7 km 15/19/21 · 15.1 km 24/30/34 · 33.1 km 44/55/67 · 39.5 km 56/69/86 · DMM airport 60.2 km 96/117/134
+    // (small/medium/family). Small = 4 + 1.275/km within ±5% (no visible per-minute part); medium ≈ 1.24×,
+    // family ≈ 1.47×; "starts from 11". The airport trip is ~17% above the line: zone dmm below.
+    {id:'kaiian', n:'كيان', c:'#5b2d8e', q:'fit', r:{b:4, k:1.275, m:0, min:11},  mu:[[1,0], null, [1.24,0], null, [1.47,0]],
      p:['كيان صغيرة','','كيان متوسطة','','كيان عائلية']},
     {id:'sama',   n:'سما',  c:'#c99a06', q:'one', r:{b:0, k:1.302, m:0.15, min:9},  mu:[[1,0], null, null, null, null],
      p:['سما اقتصادية','','','',''], sv:[['سما ليدي', 1.43]]},
@@ -49,10 +53,11 @@ window.WAFFER_PRICING = {
   },
 
   // Areas with their own price factor (f) for trips that start or end inside them (r in km), such as airports.
-  // All 1 for now: no real fares show a difference yet. Put the measured factor here once reports do.
+  // f applies to every app; apps:{id:factor} overrides it for one app when measured. Only Kaiian at DMM so far.
   zones: [
     {id:'ruh', n:'مطار الملك خالد', lat:24.9586, lon:46.7110, r:4, f:1},
     {id:'jed', n:'مطار الملك عبدالعزيز', lat:21.6840, lon:39.1635, r:4, f:1},
-    {id:'ahb', n:'مطار أبها', lat:18.2417, lon:42.6538, r:3, f:1}
+    {id:'ahb', n:'مطار أبها', lat:18.2417, lon:42.6538, r:3, f:1},
+    {id:'dmm', n:'مطار الملك فهد', lat:26.4688, lon:49.7968, r:5, f:1, apps:{kaiian:1.17}}
   ]
 };
