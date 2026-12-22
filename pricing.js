@@ -34,7 +34,13 @@ window.WAFFER_PRICING = {
     // One trip each: the per-km rate is a guess shared with the others; people's reports correct it.
     // Bolt Premium seen at 29 and 39 when Bolt was 16-19: about 1.9×.
     {id:'bolt',   n:'بولت', c:'#1a9e63', q:'one', r:{b:0, k:1.325, m:0.15, min:9},  mu:[[1,0], [1.19,0], [1.19,0], [1.9,0], [1.44,0]],
-     p:['Bolt','Bolt أولوية','Bolt راحة','Bolt Premium','Bolt XL'], sv:[['Bolt انتظر ووفر', 0.94]]},
+     p:['Bolt','Bolt أولوية','Bolt راحة','Bolt Premium','Bolt XL'], sv:[['Bolt انتظر ووفر', 0.94]],
+     // Eastern Province (Khobar, Al Khuzama, Tue 22 Dec 2026 11:56), Bolt/Priority/Comfort/Wait&Save/Premium:
+     // ~1 km 11/17/13/11/17 · Rashid Mall 15.1 km 25/39/29/22/39 · Mall of Dhahran 17.8 km 29/45/29/25/69
+     // · DMM 60.2 km 99/159/119/89/159. In town Bolt = 9.85 + 1.046/km; priority ≈ 1.56×, comfort ≈ 1.15×,
+     // Wait & Save ≈ 0.88×, Premium ≈ 1.6× (69 once). Airport ~1.36× the line: zone dmm.
+     cities:{dammam:{q:'fit', r:{b:9.85, k:1.046, m:0, min:11}, mu:[[1,0], [1.56,0], [1.15,0], [1.6,0], [1.44,0]],
+       sv:[['Bolt انتظر ووفر', 0.88]]}}},
     // Jeeny (pink app, "Eco Lite" and "Priority", Jeeny MAX): quotes from the owner's phone (Khobar, Al Khuzama,
     // Tue 22 Dec 2026 11:33-11:40), road km: ~2 km 7.94/10.17 · ~16 km 19.82/26.56 · Dhahran Mall 17.8 km 22.46/30.11
     // · DMM airport 60.2 km 77.75/100.78 (and 77.52/100.47: Jeeny names that pin "Dammam Principality").
@@ -79,6 +85,6 @@ window.WAFFER_PRICING = {
     {id:'ruh', n:'مطار الملك خالد', lat:24.9586, lon:46.7110, r:4, f:1},
     {id:'jed', n:'مطار الملك عبدالعزيز', lat:21.6840, lon:39.1635, r:4, f:1},
     {id:'ahb', n:'مطار أبها', lat:18.2417, lon:42.6538, r:3, f:1},
-    {id:'dmm', n:'مطار الملك فهد', lat:26.4688, lon:49.7968, r:5, f:1, apps:{kaiian:1.17, jeeny:1.3, uber:1.9, careem:1.66, 'careem|كريم Go توفير':1.21}}
+    {id:'dmm', n:'مطار الملك فهد', lat:26.4688, lon:49.7968, r:5, f:1, apps:{kaiian:1.17, jeeny:1.3, uber:1.9, careem:1.66, bolt:1.36, 'careem|كريم Go توفير':1.21}}
   ]
 };
