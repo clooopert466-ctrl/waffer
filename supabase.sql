@@ -100,3 +100,29 @@ create or replace view public.fare_accuracy as
   order by n desc;
 revoke all on public.fare_accuracy from anon, authenticated;
 
+
+-- ---------- Order counter (presses of «اطلب») ----------
+-- One row per press: the app, product, city, day (Riyadh time) and whether it was the cheapest shown.
+-- No trip, no place, no price, no device id. For the monthly report to partner apps.
+create table if not exists public.clicks (
+  id         bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  day        date not null default (now() at time zone 'Asia/Riyadh')::date,
+  app        text not null check (char_length(app) between 1 and 20),
+  product    text not null default '' check (char_length(product) <= 40),
+  city       text not null default 'other' check (char_length(city) <= 20),
+  cheapest   boolean not null default false
+);
+alter table public.clicks enable row level security;
+drop policy if exists "anyone can add a click" on public.clicks;
+create policy "anyone can add a click" on public.clicks for insert to anon with check (true);
+revoke select, update, delete on public.clicks from anon, authenticated;
+grant insert on public.clicks to anon;
+
+-- For the owner only: presses per month and app (how many were the cheapest), newest month first.
+create or replace view public.clicks_monthly with (security_invoker = true) as
+select to_char(day, 'YYYY-MM') as month, app, count(*)::int as orders,
+       count(*) filter (where cheapest)::int as when_cheapest,
+       count(distinct city)::int as cities
+from public.clicks group by 1, 2 order by 1 desc, orders desc;
+revoke all on public.clicks_monthly from anon, authenticated;

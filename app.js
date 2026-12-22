@@ -957,7 +957,17 @@ function savePending(x, href) {
 const isStore = h => /apps\.apple\.com|play\.google\.com/.test(h || '');
 // Open an app. A custom link (careem://, taxify://…) does nothing when the app is missing; if the page is still
 // in front after a moment, offer the store page or going on with the comparison.
+// Order counter (see supabase.sql, table clicks): one row per press of «اطلب», with the app, product, city and
+// whether it was the cheapest shown. No trip, no place, no price, no device id. For the monthly report to partners.
+function countClick(x) {
+  if (!SB_URL || navigator.webdriver || !x || !x.a) return;
+  try {
+    fetch(`${SB_URL}/rest/v1/clicks`, {method:'POST', keepalive:true, headers:Object.assign({'Content-Type':'application/json', Prefer:'return=minimal'}, sbH()),
+      body:JSON.stringify({app:x.a.id, product:String(x.name || '').slice(0, 40), city:ui.city || 'other', cheapest:(x.why || []).includes('الأرخص')})}).catch(() => {});
+  } catch (e) {}
+}
 function launch(x, href) {
+  countClick(x);
   track(isStore(href) ? 'app_store_open' : 'click', Object.assign({on:'book', href:(href || '').split('?')[0]}, evX(x)));
   savePending(x, href);
   if (!href || /^(https?|intent):/.test(href)) return;
