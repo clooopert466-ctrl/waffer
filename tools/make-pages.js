@@ -31,7 +31,7 @@ function prices(km, mins) {
     const r = a.r, raw = Math.max(r.min, r.b + r.k * km + r.m * mins);
     const s = a.q === 'fit' ? 0.08 : km > 30 ? 0.22 : 0.15;
     out.push({app:a.n, name:a.p[0], p:raw, s});
-    for (const [n, f] of a.sv || []) out.push({app:a.n, name:n, p:Math.max(r.min * f, raw * f), s});
+    for (const [n, f, add = 0] of a.sv || []) out.push({app:a.n, name:n, p:Math.max(r.min * f, raw * f + add), s});
   }
   return out.sort((x, y) => x.p - y.p);
 }

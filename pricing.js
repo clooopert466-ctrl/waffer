@@ -33,8 +33,13 @@ window.WAFFER_PRICING = {
     // family ≈ 1.47×; "starts from 11". The airport trip is ~17% above the line: zone dmm below.
     {id:'kaiian', n:'كيان', c:'#5b2d8e', q:'fit', r:{b:4, k:1.275, m:0, min:11},  mu:[[1,0], null, [1.24,0], null, [1.47,0]],
      p:['كيان صغيرة','','كيان متوسطة','','كيان عائلية']},
-    {id:'sama',   n:'سما',  c:'#c99a06', q:'one', r:{b:0, k:1.302, m:0.15, min:9},  mu:[[1,0], null, null, null, null],
-     p:['سما اقتصادية','','','',''], sv:[['سما ليدي', 1.43]]},
+    // SAMA fitted to 4 quotes from the owner's phone (Khobar, Al Khuzama, Tue 22 Dec 2026 11:28, no rush), road km:
+    // ~1.2 km 8.14/14.10/10.75/15.40 · 15.1 km 21.04/28.73/28.90/37.07 · 33.1 km 39.03/49.36/54.40/67.45 (family
+    // 62.83, lady family 67.01) · DMM airport 60.2 km 60.66/74.89/85.64/104.39 (economy/lady/comfort/black).
+    // Economy = 7.7 + 0.894/km within ±8%; lady ≈ 1.16× economy + 4.6; comfort ≈ 1.38×; black ≈ 1.72×;
+    // family ≈ 1.61× (one quote). No airport extra seen.
+    {id:'sama',   n:'سما',  c:'#c99a06', q:'fit', r:{b:7.7, k:0.894, m:0, min:8},  mu:[[1,0], null, [1.38,0], [1.72,0], [1.61,0]],
+     p:['سما اقتصادية','','سما كومفورت','سما فاخرة','سما عائلية'], sv:[['سما ليدي', 1.16, 4.6]]},
     {id:'ecoride', n:'إيكو رايد', c:'#d6338a', q:'one', r:{b:0, k:0.943, m:0.15, min:7},  mu:[[1,0], [1.33,0], null, null, null],
      p:['إيكو لايت','إيكو أولوية','','','']}
   ],

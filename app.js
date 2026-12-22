@@ -719,9 +719,10 @@ function drawResults() {
       const raw = Math.max(r.min * mu[0], (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mu[0] + mu[1]);
       const k = cal(a.id), p = raw * zoneF(a.id) * k.f * crowdF(a.id, a.p[c], t);
       list.push({a, c, raw, p, w:k.w, name:a.p[c], src:priceSrc(a.id, a.p[c], t), eta:etaFor(k, ETA[c])});
-      if (c === 0 && a.sv) for (const [svName, svF] of a.sv) {
-        const sp = Math.max(r.min * svF, raw * svF) * zoneF(a.id) * k.f * crowdF(a.id, svName, t);
-        list.push({a, c, raw:raw * svF, p:sp, w:k.w, name:svName, saver:1, svF, src:priceSrc(a.id, svName, t), eta:etaFor(k, ETA.saver, 1.8)});
+      // A variant of the normal class: its factor f and an optional fixed extra (SAMA Lady is about 1.16× + 4.6).
+      if (c === 0 && a.sv) for (const [svName, svF, svAdd = 0] of a.sv) {
+        const sraw = Math.max(r.min * svF, raw * svF + svAdd), sp = sraw * zoneF(a.id) * k.f * crowdF(a.id, svName, t);
+        list.push({a, c, raw:sraw, p:sp, w:k.w, name:svName, saver:1, svF, svAdd, src:priceSrc(a.id, svName, t), eta:etaFor(k, ETA.saver, 1.8)});
       }
     }
   }
@@ -762,7 +763,7 @@ $('trip').addEventListener('click', e => {
 function priceAt(x, t) {
   const R = ui.route, mins = R.mins * SLOW[t], r = rate(x.a), mu = mult(x.c, x.a); if (!mu) return Infinity;
   let raw = Math.max(r.min * mu[0], (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mu[0] + mu[1]);
-  if (x.saver) raw = Math.max(r.min * x.svF, raw * x.svF);
+  if (x.saver) raw = Math.max(r.min * x.svF, raw * x.svF + (x.svAdd || 0));
   return raw * zoneF(x.a.id) * cal(x.a.id).f * crowdF(x.a.id, x.name, t);
 }
 function laterTip(list) {
@@ -1033,7 +1034,7 @@ function estFor(a, name) {
     const mu = mult(c, a); if (!mu) continue;
     const raw = Math.max(r.min * mu[0], base * mu[0] + mu[1]);
     if (a.p[c] === name) return {raw, c};
-    if (c === 0 && a.sv) for (const [n, f] of a.sv) if (n === name) return {raw:raw * f, c};
+    if (c === 0 && a.sv) for (const [n, f, add = 0] of a.sv) if (n === name) return {raw:Math.max(r.min * f, raw * f + add), c};
   }
   return null;
 }
