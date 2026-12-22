@@ -179,6 +179,8 @@ if (st.pf) for (const k of Object.keys(st.pf)) if (k.split('|').length === 2) { 
 const save = () => { try { localStorage.setItem('waffer2', JSON.stringify(st)); } catch (e) {} };
 
 let APPS = [];
+// The page for editing rates and adding apps is gone, so edits saved by older versions no longer apply.
+st.rates = {}; st.mult = {}; st.custom = [];
 const build = () => { APPS = BASE.concat(st.custom.map((x,i) => ({id:x.id, n:esc(x.n), c:PAL[i % PAL.length], r:x.r, mine:1, p:CLS.map(c => esc(x.n) + ' ' + c)}))); };
 build();
 // An app as priced in one city: pricing.js can give an app its own rates per city (cities:{dammam:{r, mu, sv}}).
@@ -790,7 +792,7 @@ async function refresh() {
   ui.updated = Date.now(); drawResults(); toast('تحدّثت الأسعار');
 }
 
-// ---------- pages: places, rates, invite, about ----------
+// ---------- pages: places, invite, about ----------
 const SITE = location.href.split('#')[0].split('?')[0];
 function page(name) {
   $('menu').close();
@@ -798,18 +800,6 @@ function page(name) {
   if (name === 'places') {
     const row = (k, l) => `<div class="addr"><span><b>${l}</b><br><small class="sub">${st[k] ? esc(st[k].addr || '') : 'ما انحفظ'}</small></span>${st[k] ? `<button type="button" class="ghost" data-clr="${k}">احذف</button>` : `<button type="button" class="ghost" data-set="${k}">حدّد</button>`}</div>`;
     h = `<h2>البيت والعمل</h2>${row('home', 'البيت')}${row('work', 'العمل')}<p>تقدر بعد تمسح سجل البحث:</p><button type="button" class="ghost" data-clr="recent">امسح سجل البحث</button>`;
-  } else if (name === 'rates') {
-    h = `<h2>تسعيرة التطبيقات</h2><p>بالريال. الافتراضي تقديري تقريباً، مو من الشركات. عدّله على آخر أسعار شفتها.</p>
-      <div class="scroll"><table><thead><tr><th>التطبيق</th><th>فتحة</th><th>كيلو</th><th>دقيقة</th><th>أقل</th></tr></thead><tbody>` +
-      APPS.map(a => { const r = rate(a); return `<tr><td>${a.n}${a.mine ? ` <button type="button" class="del" data-del="${a.id}" aria-label="احذف ${a.n}">✕</button>` : ''}</td>` +
-        ['b','k','m','min'].map(k => `<td><input data-a="${a.id}" data-k="${k}" type="number" inputmode="decimal" step="any" value="${r[k]}" aria-label="${a.n} ${k}"></td>`).join('') + '</tr>'; }).join('') +
-      `</tbody></table></div>
-      <h4>أضف تطبيق</h4>
-      <input id="an" list="sug" maxlength="24" placeholder="اسم التطبيق، مثلاً: إن درايف">
-      <datalist id="sug"><option value="إن درايف"><option value="ديدي"><option value="كيان"><option value="تو يو"></datalist>
-      <div class="four"><input id="ab" type="number" inputmode="decimal" step="0.05" value="5" aria-label="فتحة"><input id="ak" type="number" inputmode="decimal" step="0.05" value="1.45" aria-label="كيلو"><input id="am" type="number" inputmode="decimal" step="0.05" value="0.3" aria-label="دقيقة"><input id="amin" type="number" inputmode="decimal" step="0.5" value="9" aria-label="أقل سعر"></div>
-      <button type="button" id="add" class="pri" style="width:100%;margin-top:10px">أضف</button>
-      <div class="row"><button type="button" class="ghost" data-act="reset">رجّع الافتراضي</button><button type="button" class="ghost" data-act="recal">امسح التصحيحات</button></div>`;
   } else if (name === 'invite') {
     const msg = encodeURIComponent('جرّب وفِّر، يقارن لك أسعار المشاوير بين تطبيقات التوصيل: ' + SITE);
     h = `<h2>ادعُ أصدقاءك</h2><p>شارك وفِّر مع أصدقائك عشان يوفّرون في مشاويرهم.</p>
@@ -820,15 +810,6 @@ function page(name) {
        <button type="button" data-act="copy"><i style="background:#7b61ff">⧉</i>انسخ الرابط</button>
        ${navigator.share ? '<button type="button" data-act="share"><i style="background:#141414">⋯</i>المزيد</button>' : ''}
       </div>`;
-  } else if (name === 'accuracy') {
-    const A = accuracy();
-    h = `<h2>دقة الأسعار</h2><p>كل سعر تكتبه أو تقرأه من لقطة نقارنه بتقديرنا. هذي النتائج من جوالك بس.</p>` +
-      (A.length ? `<div class="scroll"><table><thead><tr><th>التطبيق</th><th>الفئة</th><th>أسعار</th><th>متوسط الفرق</th><th>داخل المدى</th></tr></thead><tbody>` +
-        A.map(r => `<tr><td>${esc(r.n)}</td><td>${CLS[r.cls] || ''}</td><td>${r.count}</td><td><bdi dir="ltr">${r.avgPct > 0 ? '+' : ''}${r.avgPct}%</bdi></td><td>${r.inRange == null ? '–' : r.inRange + '%'}</td></tr>`).join('') +
-        '</tbody></table></div><p class="sub">متوسط الفرق: السعر الحقيقي ناقص تقديرنا. داخل المدى: كم مرة طلع السعر داخل المدى اللي عرضناه.</p>'
-       : '<p>ما فيه أسعار للحين. بعد ما تطلب، اكتب السعر اللي طلع لك وبتطلع النتائج هنا.</p>') +
-      `<div class="row"><button type="button" class="ghost" data-act="exjson">نزّل JSON</button><button type="button" class="ghost" data-act="excsv">نزّل CSV</button></div>
-       <div class="row"><button type="button" class="ghost" data-act="evclr">امسح السجل</button></div>`;
   } else if (name === 'about') {
     h = `<h2>عن وفِّر</h2><p>وفِّر يقارن سعر مشوارك التقريبي بين تطبيقات التوصيل ويرتبها من الأرخص.</p>
       <p>ما يحتاج حساب، وما يربط حساباتك في أي تطبيق، وكل بياناتك محفوظة في جوالك بس. الأسعار تقديرية، وتتحسن من الأسعار اللي يرسلها المستخدمين.</p><p>لما ترسل سعر، نرسل المدينة واسم التطبيق والفئة والمسافة ومدة المشوار والساعة والسعر بس. ما نرسل موقعك ولا أي شي يعرّف عنك.</p>
@@ -842,25 +823,8 @@ $('pageB').addEventListener('click', async e => {
   const d = t.dataset;
   if (d.set) { $('page').close(); ui.saveAs = d.set; openSearch('to'); $('q').placeholder = d.set === 'home' ? 'عنوان البيت' : 'عنوان العمل'; drawSugg(); }
   else if (d.clr) { if (d.clr === 'recent') st.recent = []; else st[d.clr] = null; save(); page(d.clr === 'recent' ? 'places' : 'places'); toast('تم'); }
-  else if (d.del) { st.custom = st.custom.filter(x => x.id !== d.del); st.off = st.off.filter(x => x !== d.del); delete st.rates[d.del]; delete st.cal[d.del]; build(); save(); page('rates'); drawResults(); }
-  else if (d.act === 'reset') { st.rates = {}; st.mult = {}; save(); page('rates'); drawResults(); }
-  else if (d.act === 'recal') { st.cal = {}; save(); drawResults(); toast('انمسحت التصحيحات'); }
   else if (d.act === 'copy') { try { await navigator.clipboard.writeText(SITE); toast('انسخ الرابط'); } catch (err) { toast(SITE); } }
-  else if (d.act === 'exjson') download('waffer-events.json', JSON.stringify({events:events(), accuracy:accuracy()}, null, 1), 'application/json');
-  else if (d.act === 'excsv') download('waffer-events.csv', toCSV(events()), 'text/csv');
-  else if (d.act === 'evclr') { localStorage.removeItem(EVK); page('accuracy'); toast('انمسح السجل'); }
   else if (d.act === 'share') { try { await navigator.share({title:'وفِّر', text:'قارن أسعار المشاوير', url:SITE}); } catch (err) {} }
-  else if (t.id === 'add') {
-    const n = $('an').value.trim(); if (!n) return;
-    const g = k => Math.max(0, +$(k).value || 0);
-    st.custom.push({id:'c' + Date.now(), n:n.slice(0, 24), r:{b:g('ab'), k:g('ak'), m:g('am'), min:g('amin')}});
-    build(); save(); page('rates'); drawResults(); toast('انضاف');
-  }
-});
-$('pageB').addEventListener('input', e => {
-  const el = e.target;
-  if (el.dataset.a) { (st.rates[el.dataset.a] ??= {})[el.dataset.k] = Math.max(0, +el.value || 0); save(); drawResults(); }
-
 });
 
 // How close the estimates were, per app and class, from price_submitted events on this phone.
@@ -874,16 +838,6 @@ function accuracy() {
   }
   return Object.values(g).map(r => ({app:r.app, n:r.n, cls:r.cls, count:r.count, avgPct:+(r.pct / r.count).toFixed(1),
     inRange:r.ranged ? Math.round(r.inside / r.ranged * 100) : null})).sort((a, b) => b.count - a.count);
-}
-function toCSV(rows) {
-  const cols = [...new Set(rows.flatMap(r => Object.keys(r)))];
-  const cell = v => v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
-  const q = v => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
-  return '\ufeff' + [cols.join(',')].concat(rows.map(r => cols.map(c => q(cell(r[c]))).join(','))).join('\n');
-}
-function download(name, text, type) {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name;
-  document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 // For the console: wafferExport() gives the events and the accuracy table.
 window.wafferExport = () => ({events:events(), accuracy:accuracy()});
@@ -955,7 +909,7 @@ $('res').addEventListener('click', e => {
 
 // ---------- events log (on the phone only) ----------
 // One function for every event: name, time, session id (new each time the site is opened), city, and the
-// option's app, product and prices. Kept on this phone (last 500), never sent; menu → "دقة الأسعار" reads it
+// option's app, product and prices. Kept on this phone (last 500), never sent; wafferExport() in the console reads it
 // and exports it as JSON or CSV. The comparison of our estimate with the real price is in price_submitted.
 const SID = (() => { try { let v = sessionStorage.getItem('waffer-sid'); if (!v) { v = Math.random().toString(36).slice(2, 10); sessionStorage.setItem('waffer-sid', v); } return v; } catch (e) { return 'nosession'; } })();
 const EVK = 'waffer-events';
