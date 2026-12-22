@@ -263,6 +263,8 @@ function show(local, remote, title) {
 function search(q) {
   clearTimeout(qTimer);
   if (q.trim().length < 2) { drawSugg(); return; }
+  const ask = ui.editing === 'to' && !ui.saveAs && parseAsk(q);
+  if (ask) { ++qSeq; drawList([{name:askLabel(ask), sub:'اضغط، وأقارن لك الأسعار على طول', ic:'✨', ask}], 'فهمت عليك', false); return; }
   const local = localMatches(q);
   if (local.length) show(local, [], 'أماكن مشهورة');
   const seq = ++qSeq;
@@ -284,6 +286,8 @@ function search(q) {
 async function searchNow(q) {
   q = q.trim(); if (q.length < 2) return;
   clearTimeout(qTimer);
+  const ask = ui.editing === 'to' && !ui.saveAs && parseAsk(q);
+  if (ask) { runAsk(ask); return; }
   const local = localMatches(q);
   if (ui.lastPhotonQ === q && ui.lastPhoton && ui.lastPhoton.length) { show(local, ui.lastPhoton, 'نتائج البحث'); return; }
   if (nomCache.has(q)) { show(local, nomCache.get(q), 'نتائج البحث'); return; }
@@ -309,7 +313,8 @@ const IC = {
   pin: SVG('<path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/>')
 };
 IC.rider = SVG('<path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5z"/>');
-const lic = e => IC[{'🏠':'home','💼':'work','🕘':'recent','◎':'me','🗺':'map','👤':'rider'}[e] || (e ? 'pin' : 'recent')];
+IC.ask = SVG('<path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7zM19 15l1 2.5 2.5 1-2.5 1L19 22l-1-2.5-2.5-1 2.5-1z"/>');
+const lic = e => IC[{'✨':'ask','🏠':'home','💼':'work','🕘':'recent','◎':'me','🗺':'map','👤':'rider'}[e] || (e ? 'pin' : 'recent')];
 
 function drawList(items, title, withMap) {
   ui.items = items;
@@ -340,7 +345,7 @@ function drawSugg() {
   st.recent.slice(0, 6).forEach(x => items.push(Object.assign({}, x, {ic:'🕘'})));
   const rn = new Set(st.recent.map(x => x.name));
   PLACES.filter(p => near(p) && !rn.has(p.name)).forEach(p => items.push(p));
-  drawList(items, ui.saveAs ? (ui.saveAs === 'home' ? 'ابحث عن عنوان البيت' : 'ابحث عن عنوان العمل') : (ui.editing === 'from' ? 'من وين؟' : ''), true);
+  drawList(items, ui.saveAs ? (ui.saveAs === 'home' ? 'ابحث عن عنوان البيت' : 'ابحث عن عنوان العمل') : (ui.editing === 'from' ? 'من وين؟' : document.body.classList.contains('s-search') ? 'اكتب المكان، أو المشوار كامل: «من البيت للمطار بكرة 5 العصر»' : ''), true);
 }
 
 function pick(p) {
@@ -364,6 +369,122 @@ function pick(p) {
   if (!ui.from) ui.from = ui.me;
   $('q').value = ''; $('q').blur();
   if (!ui.from) { ui.editing = 'from'; toast('اختر من وين'); openSearch('from'); return; }
+  route();
+}
+
+// ---------- sentence search ----------
+// The customer can type the whole trip in one line, the way people say it: «من البيت للمطار بكرة 5 العصر»,
+// «وديني النخيل مول الحين عائلي», «اروح الدوام بعد نص ساعة». Read here on the phone with simple rules (no AI,
+// nothing sent anywhere); the places are then looked up like a normal search.
+const CLS_N = {'1':'أولوية', '2':'راحة', '3':'فاخرة', '4':'عائلية'};
+const PERIOD = '(الصبح|صباحا|الفجر|فجرا|الظهر|ظهرا|العصر|عصرا|المغرب|الليل|بالليل|ليلا|مساء|المسا|ص|م)';
+function askWhen(n) {
+  const now = new Date();
+  const rel = n.match(/بعد\s+(?:(نص|ربع)\s+ساعه|ساعتين|ساعه|(\d+)\s*(دقيقه|دقايق|دقائق|ساعات|ساعه|د))/);
+  if (rel) return {d:new Date(+now + (rel[1] === 'نص' ? 30 : rel[1] === 'ربع' ? 15 : /ساعتين/.test(rel[0]) ? 120 : rel[2] ? +rel[2] * (/ساع/.test(rel[3]) ? 60 : 1) : 60) * 6e4), re:rel[0]};
+  const day = /بعد\s*بكر/.test(n) ? 2 : /بكر|باكر|غدا|غدوه/.test(n) ? 1 : 0;
+  const tm = n.match(new RegExp(`(?:الساعه|ساعه)\\s*(\\d{1,2})(?:[:.](\\d{2}))?(?:\\s*و?\\s*(نص|ربع))?(?:\\s*${PERIOD}(?=\\s|$))?`)) ||
+             n.match(new RegExp(`(?:^|\\s)(\\d{1,2})(?:[:.](\\d{2}))?(?:\\s*و?\\s*(نص|ربع))?\\s*${PERIOD}(?=\\s|$)`)) ||
+             (day ? n.match(/(?:^|\s)(\d{1,2})(?:[:.](\d{2}))?(?=\s|$)()()/) : null);
+  if (!tm) {
+    if (/(?:^|\s)(الحين|الان|حالا|اللحين)(?=\s|$)/.test(n)) return {d:null, now:1};
+    if (!day) return null;
+    const d = new Date(+now + day * 864e5); d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1); return {d};
+  }
+  let h = +tm[1], m = tm[2] ? +tm[2] : tm[3] === 'نص' ? 30 : tm[3] === 'ربع' ? 15 : 0; const p = tm[4] || '';
+  if (h > 23 || m > 59) return null;
+  const d = new Date(now); d.setDate(d.getDate() + day); d.setSeconds(0, 0);
+  if (/صبح|صباح|فجر|^ص$/.test(p)) h = h === 12 ? 0 : h;
+  else if (/ظهر/.test(p)) h = h === 12 ? 12 : h <= 4 ? h + 12 : h;
+  else if (/ليل/.test(p)) { if (h === 12 || h <= 4) { h = h % 12; if (!day) d.setDate(d.getDate() + 1); } else if (h < 12) h += 12; }
+  else if (p) h = h < 12 ? h + 12 : h;
+  else if (h <= 12) {                     // no period: the next 5 o'clock that is still ahead (5 am, else 5 pm)
+    const am = h % 12, pm = h === 12 ? 12 : h + 12;
+    if (day) h = h >= 7 && h <= 11 ? am : pm;
+    else { const t = now.getHours() + now.getMinutes() / 60; h = am + m / 60 > t ? am : pm + m / 60 > t ? pm : am; if (h === am && am + m / 60 <= t) d.setDate(d.getDate() + 1); }
+  }
+  d.setHours(h, m);
+  if (!day && d < now - 3e5) d.setDate(d.getDate() + 1);
+  return {d, re:tm[0]};
+}
+function parseAsk(raw) {
+  let s = toLatin(raw).replace(/[\u064B-\u0652\u0640]/g, '').replace(/[؟?!،,.]+(?=\s|$)/g, ' ');
+  let n = norm(s).toLowerCase();
+  if (n.trim().length < 4) return null;
+  const blank = re => n.replace(new RegExp(re.source, 'g'), (mt, ...a) => { const i = a[a.length - 2]; s = s.slice(0, i) + ' '.repeat(mt.length) + s.slice(i + mt.length); n = n.slice(0, i) + ' '.repeat(mt.length) + n.slice(i + mt.length); return mt; });
+  const out = {}; let hint = 0;
+  const w = askWhen(n);
+  if (w) { hint = 1; out.when = w.d; if (w.re) blank(new RegExp(w.re.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))); }
+  blank(/(?:^|\s)(بعد\s*بكر[هةا]?|بكر[هةا]|باكر|غدا|غدوه|اليوم|الحين|الان|حالا|اللحين|الساعه)(?=\s|$)/);
+  const cl = [[/(عائلي|عايلي|عائليه|عايليه|عايله|عائله|xl|[5-7]\s*ركاب|سياره\s*كبيره|كبيره)/, '4'], [/(فخم|فخمه|فاخر|فاخره|vip|بلاك|black|لكس|لكزس)/, '3'],
+    [/(مريح|مريحه|راحه|comfort|كومفورت)/, '2'], [/(اولويه|priority)/, '1'], [/(عادي|عاديه|رخيص|رخيصه|ارخص|الارخص)/, null]];
+  for (const [re, c] of cl) { const r = new RegExp(`(?:^|\\s)(?:ب|بال|ال)?${re.source}(?=\\s|$)`); if (r.test(n)) { if (c) out.cls = c; if (/رخيص|ارخص/.test(n.match(r)[0])) out.sort = 'cheap'; hint = 1; blank(r); } }
+  const fast = /(?:^|\s)(اسرع|الاسرع|مستعجل|مستعجله|بسرعه|ضروري)(?=\s|$)/; if (fast.test(n)) { out.sort = 'fast'; hint = 1; blank(fast); }
+  const verb = /^\s*(?:(?:ابي|ابغي|ابغا|ابا|بغيت|ودي|وديني|وصلني|اروح|بروح|رايح|رايحه|نروح|مشوار|كم|بكم|سعر|المشوار|يوديني|توديني|روحه|ابغي اروح)\s+)+/;
+  if (verb.test(n)) { hint = 1; blank(verb); }
+  blank(/(?:^|\s)(بسياره|سياره|تاكسي|كابتن|لو سمحت|الله يعافيك|يا|المشوار|مشوار)(?=\s|$)/);
+  // words with their place in the text (s and n keep the same length, so a place is cut from s, which keeps ة and أ)
+  const W = [...n.matchAll(/\S+/g)].map(x => ({w:x[0], i:x.index, e:x.index + x[0].length}));
+  const cut = (a, b) => a < W.length ? s.slice(W[a].i, W[Math.min(b, W.length) - 1].e).replace(/\s+/g, ' ').trim() : '';
+  const fromAt = W.findIndex(x => x.w === 'من');
+  const isTo = x => /^(الي|حتي|لين|لحد|لعند|عند)$/.test(x.w);
+  const toWord = (x, k) => isTo(x) ? cut(k + 1, W.length) : /^لل\S{2,}/.test(x.w) ? 'ال' + s.slice(x.i + 2, W[W.length - 1].e).trim() : /^ل\S{3,}/.test(x.w) && !/^(لولو|لؤلؤ|لاند|لافي)/.test(x.w) ? s.slice(x.i + 1, W[W.length - 1].e).trim() : null;
+  if (fromAt >= 0) {
+    for (let k = fromAt + 2; k < W.length; k++) { const t = toWord(W[k], k); if (t != null) { out.from = cut(fromAt + 1, k); out.to = t; break; } }
+    if (!out.to) return null;                   // «من …» with nowhere to go: a normal search
+  } else if (W.length) {
+    const k = W.findIndex(isTo);
+    out.to = k >= 0 ? cut(k + 1, W.length) : (toWord(W[0], 0) ?? cut(0, W.length));
+    if (!out.from && k > 0) out.from = cut(0, k);
+  }
+  out.to = (out.to || '').trim(); if (out.from) out.from = out.from.trim();
+  if (!out.to || out.to.length < 2) return null;
+  if (!(out.from || hint)) return null;
+  return out;
+}
+const PLACE_KW = [[/^(بيتي|البيت|بيتنا|منزلي|المنزل|بيت)$/, 'home', 'البيت'], [/^(دوامي|الدوام|دوام|الشغل|شغلي|العمل|عملي|المكتب|مكتبي)$/, 'work', 'الدوام'],
+  [/^(هنا|موقعي|مكاني|عندي|انا|مكاني الحين)$/, 'me', 'موقعك']];
+const kwOf = t => PLACE_KW.find(([re]) => re.test(norm(t || '').trim()));
+function askLabel(a) {
+  const nm = t => { const k = kwOf(t); return k ? k[2] : t; };
+  const day = d => { const t = new Date(); t.setHours(0, 0, 0, 0); const x = new Date(d); x.setHours(0, 0, 0, 0); const k = Math.round((x - t) / 864e5); return k === 0 ? 'اليوم' : k === 1 ? 'بكرة' : d.toLocaleDateString('ar-SA-u-nu-latn', {weekday:'long'}); };
+  return [(a.from ? `من ${nm(a.from)} ` : '') + `إلى ${nm(a.to)}`, a.when ? `${day(a.when)} ${hm(a.when)}` : a.when === null ? 'الحين' : '',
+    a.cls ? CLS_N[a.cls] : '', a.sort === 'fast' ? 'الأسرع' : ''].filter(Boolean).join(' · ');
+}
+async function findPlace(t) {
+  const k = kwOf(t);
+  if (k) { const v = k[1] === 'me' ? ui.me : st[k[1]]; return v ? {name:k[1] === 'me' ? ME : v.name, lat:v.lat, lon:v.lon} : {missing:k[1]}; }
+  if (/^ال?مطار$/.test(norm(t).trim())) { const c = center(); const a = PLACES.filter(p => /^مطار/.test(p.name)).sort((x, y) => hav(c, x) - hav(c, y))[0]; if (a) return a; }
+  const loc = localMatches(t).concat(/^ال/.test(t) ? localMatches(t.slice(2)) : []);
+  if (loc.length) return loc[0];
+  const c = center();
+  try {
+    const d = await (await fetch(`${PHOTON}?q=${encodeURIComponent(t)}&limit=1&lat=${c.lat}&lon=${c.lon}&bbox=${SA_BBOX}`)).json();
+    const f = (d.features || [])[0];
+    if (f) { const p = f.properties || {}; return {name:p.name || p.street || t, lat:f.geometry.coordinates[1], lon:f.geometry.coordinates[0]}; }
+  } catch (e) {}
+  try {
+    await new Promise(r => setTimeout(r, Math.max(0, 1100 - (Date.now() - lastQ)))); lastQ = Date.now();
+    const d = await (await fetch(`${NOM}/search?format=jsonv2&limit=1&countrycodes=sa&accept-language=ar&q=${encodeURIComponent(t)}&viewbox=${c.lon-0.6},${c.lat+0.6},${c.lon+0.6},${c.lat-0.6}`)).json();
+    if (d[0]) return {name:d[0].name || d[0].display_name.split(/[،,]/)[0], lat:+d[0].lat, lon:+d[0].lon};
+  } catch (e) {}
+  return null;
+}
+async function runAsk(a) {
+  $('q').blur(); $('listh').textContent = 'لحظة، أدور على المكان…';
+  const [to, from] = await Promise.all([findPlace(a.to), a.from ? findPlace(a.from) : Promise.resolve(ui.me ? ui.me : null)]);
+  if (a.when !== undefined) setWhen(a.when);
+  if (a.cls) setCls(a.cls); if (a.sort) setSort(a.sort);
+  track('ask_search', {from:!!a.from, when:a.when !== undefined, cls:a.cls || '', sort:a.sort || ''});
+  const miss = x => x && x.missing ? (x.missing === 'home' ? 'البيت' : x.missing === 'work' ? 'الدوام' : 'موقعك') : null;
+  const remember = (x, raw) => { if (x && !x.missing && x.name !== ME && !kwOf(raw)) st.recent = [{name:x.name, lat:x.lat, lon:x.lon, sub:''}].concat(st.recent.filter(r => r.name !== x.name)).slice(0, 8); };
+  if (from && !from.missing) ui.from = from;
+  if (to && !to.missing) ui.to = to;
+  remember(from, a.from); remember(to, a.to); save();
+  ui.updated = null; ui.sel = 0; $('q').value = '';
+  if (!to || to.missing) { const m = miss(to); ui.to = null; openSearch('to'); if (m === 'البيت' || m === 'الدوام') { toast(`ما حفظت ${m} للحين، اضغط عليه واحفظه`); } else { $('q').value = a.to; search(a.to); toast(`ما لقيت «${a.to}»، اختره من القائمة`); } return; }
+  if (a.from && (!from || from.missing)) { const m = miss(from); ui.from = null; openSearch('from'); if (m === 'موقعك') toast('ما قدرت أحدد موقعك. اختر من وين'); else if (m) toast(`ما حفظت ${m} للحين، اختر من وين`); else { $('q').value = a.from; search(a.from); toast(`ما لقيت «${a.from}»، اختره من القائمة`); } return; }
+  if (!ui.from) { ui.editing = 'from'; openSearch('from'); toast('اختر من وين'); return; }
   route();
 }
 
@@ -781,6 +902,7 @@ $('list').addEventListener('click', e => {
   if (b.dataset.map) { ui.mapPick = true; screen(ui.route ? 'route' : 'home'); toast(ui.editing === 'from' ? 'اضغط على الخريطة: من وين' : 'اضغط على الخريطة: وين تبي تروح'); return; }
   const it = ui.items[+b.dataset.i];
   if (it && it.rider) { openRider(); return; }
+  if (it && it.ask) { runAsk(it.ask); return; }
   pick(it);
 });
 map.on('click', e => { if (!ui.mapPick) return; ui.mapPick = false; pick({name:ONMAP, lat:e.lngLat.lat, lon:e.lngLat.lng}); });
