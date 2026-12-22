@@ -196,7 +196,8 @@ function screen(s) { document.body.className = 's-' + s; setTimeout(() => map.re
 // MapLibre drawing OpenFreeMap vector tiles (free, no key) with our own light style in map-style.json:
 // beige land, blue-grey roads, grey labels. Arabic labels are joined by Mapbox's RTL text plugin.
 maplibregl.setRTLTextPlugin('https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js', true).catch?.(() => {});
-const start = st.mv || [24.7136, 46.6753, 11];
+// Starting area: the Eastern Province (Dammam, Khobar, Dhahran), where prices are measured; then the last view.
+const start = st.mv || [26.33, 50.15, 11];
 const map = new maplibregl.Map({container:'map', style:'map-style.json', center:[start[1], start[0]], zoom:start[2],
   attributionControl:{compact:true}, pitchWithRotate:false, dragRotate:false, maxZoom:18});
 map.touchZoomRotate.disableRotation();
@@ -705,6 +706,8 @@ function drawResults() {
   if (t === 1) facts.push('<span>الشارع زحمة</span>');
   if (ui.when) facts.push(`<span>${esc(ui.when.toLocaleString('ar-SA-u-nu-latn', {weekday:'long', hour:'numeric', minute:'2-digit'}))}</span>`);
   if (!R.real) facts.push('<span>مسافة تقديرية</span>');
+  // Prices are measured in the Eastern Province first; elsewhere they are rougher, so say it.
+  if (ui.city !== 'dammam') facts.push('<span class="warn">📍 وفِّر الحين في الشرقية. أسعار هذي المدينة تقريبية أكثر</span>');
   // Rush hour: the apps raise prices on their own when cars are few, so say the price can move.
   if (t === 2) facts.push('<span class="warn">⚡ وقت ذروة، السعر ممكن يرتفع</span>');
   ui.updated = ui.updated || Date.now();
