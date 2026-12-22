@@ -100,38 +100,3 @@ create or replace view public.fare_accuracy as
   order by n desc;
 revoke all on public.fare_accuracy from anon, authenticated;
 
--- ---------- Captains: trip offers (what the captain is paid) ----------
--- From the captains' page (captain.html). Only numbers: city, app, product, distance, minutes, hour, weekday and the
--- amount the captain gets. No location, no address, no rider, no device id. Not used for rider prices: apps pay
--- captains differently from what riders pay. Riders' prices from captains' trip summaries go to fares as usual.
-create table if not exists public.offers (
-  id         bigint generated always as identity primary key,
-  created_at timestamptz not null default now(),
-  city       text     not null check (city in ('riyadh','jeddah','makkah','madinah','dammam','abha','other')),
-  app        text     not null check (app in ('uber','careem','bolt','jeeny','kaiian','sama','ecoride','indrive','didi','other')),
-  product    text     not null default '' check (char_length(product) <= 40),
-  km         real     not null check (km > 0.3 and km < 400),
-  mins       real     not null check (mins > 0 and mins < 600),
-  hour       smallint not null check (hour between 0 and 23),
-  dow        smallint not null check (dow between 0 and 6),
-  pay        real     not null check (pay > 0 and pay < 2000),
-  check (pay / km between 0.1 and 15)
-);
-alter table public.offers enable row level security;
-drop policy if exists "anyone can add an offer" on public.offers;
-create policy "anyone can add an offer" on public.offers for insert to anon with check (true);
-revoke select, update, delete on public.offers from anon, authenticated;
-grant insert on public.offers to anon;
-
--- What the captains' page reads: per city and app (and per app over all cities, city null), the median pay per km
--- and per hour of driving over the last 45 days. Only groups with at least 3 offers.
-drop view if exists public.offer_rates;
-create view public.offer_rates as
-select city, app, count(*)::int as n,
-       round(percentile_cont(0.5) within group (order by pay / km)::numeric, 2)::real as per_km,
-       round(percentile_cont(0.5) within group (order by pay / (mins / 60))::numeric, 0)::real as per_hour
-from public.offers
-where created_at > now() - interval '45 days'
-group by grouping sets ((city, app), (app))
-having count(*) >= 3;
-grant select on public.offer_rates to anon;
