@@ -970,7 +970,7 @@ let ocrP = null;
 function ocr() {
   return ocrP ??= (async () => {
     await new Promise((ok, no) => { const s = document.createElement('script'); s.src = OCR_JS; s.crossOrigin = ''; s.integrity = OCR_SRI; s.onload = ok; s.onerror = no; document.head.append(s); });
-    const opt = {workerPath:'https://unpkg.com/tesseract.js@7.0.0/dist/worker.min.js', corePath:'https://unpkg.com/tesseract.js-core@6.1.2',
+    const opt = {workerPath:'https://unpkg.com/tesseract.js@7.0.0/dist/worker.min.js', corePath:'https://unpkg.com/tesseract.js-core@7.0.0',
       langPath:new URL('lang', location.href).href, gzip:true};
     const wa = await Tesseract.createWorker(['ara', 'eng'], 1, opt);
     const wd = await Tesseract.createWorker('eng', 1, opt);
