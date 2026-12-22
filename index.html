@@ -28,10 +28,13 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="s-home">
+<main class="app">
 <h1 class="sr">وفِّر: قارن سعر مشوارك بين أوبر وكريم وبولت وجيني وكيان وسما وإيكو رايد</h1>
 <div id="map" aria-label="الخريطة"></div>
 
@@ -79,6 +82,7 @@
   <div id="book" class="book hide"><form id="askBar" class="askbar hide" role="group" aria-labelledby="askBarT"><div class="askTop"><span id="askBarT"></span><button type="button" id="askBarX" class="x" aria-label="إغلاق">✕</button></div><div class="askRow"><input id="askIn" type="text" inputmode="decimal" autocomplete="off" placeholder="مثلاً 25.91" aria-label="السعر بالريال"><span class="cur">ر.س</span><button type="submit" class="up">حدّث السعر</button><button type="button" id="askShot" class="shot" aria-label="ارفع لقطة شاشة">📷</button></div></form><a id="bookGo" class="pri" target="_blank" rel="noopener">اطلب</a></div>
  </div>
 </section>
+</main>
 
 <dialog id="menu" class="side">
  <div class="mhead"><img src="icon-180.png" alt="" width="44" height="44"><b>وفِّر</b></div>

@@ -1,4 +1,4 @@
-:root{color-scheme:light;--asph:#230064;--bg:#fff;--ink:#111114;--mut:#8a8a8f;--line:#e5e5ea;--card:#eff1f5;--acc:#230064;--soft:#f4f4f4}
+:root{color-scheme:light;--asph:#230064;--bg:#fff;--ink:#111114;--mut:#6e6e73;--line:#e5e5ea;--card:#eff1f5;--acc:#230064;--soft:#f4f4f4}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Cairo,system-ui,sans-serif;overflow:hidden}
@@ -198,3 +198,4 @@ dialog.ask input{margin-top:10px;font-size:20px;font-weight:700;text-align:cente
 
 /* leave-later tip */
 .trip .tip{flex-basis:100%;text-align:start;border:0;font:inherit;font-size:13px;font-weight:700;color:#0d6b4f;background:#e6f6ef;border-radius:10px;padding:6px 10px;cursor:pointer}
+main.app{display:contents}
