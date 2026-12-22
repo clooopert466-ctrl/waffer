@@ -181,6 +181,8 @@ const save = () => { try { localStorage.setItem('waffer2', JSON.stringify(st)); 
 let APPS = [];
 const build = () => { APPS = BASE.concat(st.custom.map((x,i) => ({id:x.id, n:esc(x.n), c:PAL[i % PAL.length], r:x.r, mine:1, p:CLS.map(c => esc(x.n) + ' ' + c)}))); };
 build();
+// An app as priced in one city: pricing.js can give an app its own rates per city (cities:{dammam:{r, mu, sv}}).
+const appIn = (a, city = ui.city) => a && a.cities && a.cities[city] ? Object.assign({}, a, a.cities[city]) : a;
 const rate = a => Object.assign({}, a.r, st.rates[a.id] || {});
 const mult = (c, a) => (a && a.mu ? a.mu[c] : MULT[c]);
 const cal = id => st.cal[id] || {f:1, n:0, w:null, wn:0};
@@ -520,7 +522,8 @@ function trafficAt(dt, city = ui.city) {
   return 0;
 }
 // Price factor of the areas the trip starts or ends in (airports…), from pricing.js. 1 when none applies.
-const zoneF = id => (PRICING.zones || []).reduce((f, z) => f * ((ui.from && hav(z, ui.from) < z.r) || (ui.to && hav(z, ui.to) < z.r) ? ((z.apps && z.apps[id]) || z.f) : 1), 1);
+// A zone's factor for one app (and product): apps:{'careem|كريم Go توفير':1.21, careem:1.66}, else f.
+const zoneF = (id, name) => (PRICING.zones || []).reduce((f, z) => f * ((ui.from && hav(z, ui.from) < z.r) || (ui.to && hav(z, ui.to) < z.r) ? ((z.apps && (z.apps[id + '|' + name] || z.apps[id])) || z.f) : 1), 1);
 const hm = d => d.toLocaleTimeString('ar-SA-u-nu-latn', {hour:'numeric', minute:'2-digit'});
 
 // ---------- road distance ----------
@@ -709,7 +712,8 @@ function drawResults() {
   $('trip').innerHTML = facts.join('');
   const fc = filterCount(); $('fcount').textContent = fc; $('fcount').classList.toggle('hide', !fc);
   let list = [];
-  for (const a of APPS) {
+  for (const a0 of APPS) {
+    const a = appIn(a0);
     if (st.off.includes(a.id)) continue;
     if (ui.cls === 'x' && !a.mine) continue;
     for (const c of (ui.cls === 'all' || ui.cls === 'x') ? [0,1,2,3,4] : [+ui.cls]) {
@@ -717,11 +721,11 @@ function drawResults() {
       const mu = mult(c, a); if (!mu) continue;
       const r = rate(a);
       const raw = Math.max(r.min * mu[0], (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mu[0] + mu[1]);
-      const k = cal(a.id), p = raw * zoneF(a.id) * k.f * crowdF(a.id, a.p[c], t);
+      const k = cal(a.id), p = raw * zoneF(a.id, a.p[c]) * k.f * crowdF(a.id, a.p[c], t);
       list.push({a, c, raw, p, w:k.w, name:a.p[c], src:priceSrc(a.id, a.p[c], t), eta:etaFor(k, ETA[c])});
       // A variant of the normal class: its factor f and an optional fixed extra (SAMA Lady is about 1.16× + 4.6).
       if (c === 0 && a.sv) for (const [svName, svF, svAdd = 0] of a.sv) {
-        const sraw = Math.max(r.min * svF, raw * svF + svAdd), sp = sraw * zoneF(a.id) * k.f * crowdF(a.id, svName, t);
+        const sraw = Math.max(r.min * svF, raw * svF + svAdd), sp = sraw * zoneF(a.id, svName) * k.f * crowdF(a.id, svName, t);
         list.push({a, c, raw:sraw, p:sp, w:k.w, name:svName, saver:1, svF, svAdd, src:priceSrc(a.id, svName, t), eta:etaFor(k, ETA.saver, 1.8)});
       }
     }
@@ -764,7 +768,7 @@ function priceAt(x, t) {
   const R = ui.route, mins = R.mins * SLOW[t], r = rate(x.a), mu = mult(x.c, x.a); if (!mu) return Infinity;
   let raw = Math.max(r.min * mu[0], (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mu[0] + mu[1]);
   if (x.saver) raw = Math.max(r.min * x.svF, raw * x.svF + (x.svAdd || 0));
-  return raw * zoneF(x.a.id) * cal(x.a.id).f * crowdF(x.a.id, x.name, t);
+  return raw * zoneF(x.a.id, x.name) * cal(x.a.id).f * crowdF(x.a.id, x.name, t);
 }
 function laterTip(list) {
   const start = ui.when || new Date(), t0 = trafficAt(start); if (!t0 || !list.length) return null;
@@ -1028,6 +1032,7 @@ function tripCtx(x) {
 // Our estimate for one product of an app on the current trip, before any correction.
 function estFor(a, name) {
   const R = ui.route; if (!R) return null;
+  a = appIn(a);
   const t = trafficAt(ui.when || new Date()), mins = R.mins * SLOW[t], r = rate(a);
   const base = (r.b + r.k * R.km + r.m * mins) * SURGE[t];
   for (let c = 0; c < 5; c++) {

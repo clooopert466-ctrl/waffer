@@ -24,14 +24,19 @@ const slug = t => t.replace(/[()،,]/g, ' ').trim().replace(/\s+/g, '-');
 // Hubs: each city's pages go to and from these (airports, and the two holy mosques).
 const isAir = p => p.ic === '✈' || p.name === 'المسجد الحرام' || p.name === 'المسجد النبوي';
 
-function prices(km, mins) {
+// Same as the app: an app's own rates in that city (cities in pricing.js), and zone factors (airports) when the
+// trip starts or ends in one.
+const ZONES = win.WAFFER_PRICING.zones || [];
+function prices(km, mins, city, from, to) {
   const out = [];
-  for (const a of BASE) {
-    if (a.q === 'none') continue;   // no real fares for this app yet: no number shown (same as the app)
+  const zf = (id, name) => ZONES.reduce((f, z) => f * (hav(z, from) < z.r || hav(z, to) < z.r ? ((z.apps && (z.apps[id + '|' + name] || z.apps[id])) || z.f) : 1), 1);
+  for (const a0 of BASE) {
+    if (a0.q === 'none') continue;   // no real fares for this app yet: no number shown (same as the app)
+    const a = a0.cities && a0.cities[city] ? Object.assign({}, a0, a0.cities[city]) : a0;
     const r = a.r, raw = Math.max(r.min, r.b + r.k * km + r.m * mins);
     const s = a.q === 'fit' ? 0.08 : km > 30 ? 0.22 : 0.15;
-    out.push({app:a.n, name:a.p[0], p:raw, s});
-    for (const [n, f, add = 0] of a.sv || []) out.push({app:a.n, name:n, p:Math.max(r.min * f, raw * f + add), s});
+    out.push({app:a.n, name:a.p[0], p:raw * zf(a.id, a.p[0]), s});
+    for (const [n, f, add = 0] of a.sv || []) out.push({app:a.n, name:n, p:Math.max(r.min * f, raw * f + add) * zf(a.id, n), s});
   }
   return out.sort((x, y) => x.p - y.p);
 }
@@ -68,7 +73,7 @@ fs.rmSync(outDir, {recursive:true, force:true}); fs.mkdirSync(outDir);
 const url = f => SITE + 'r/' + encodeURIComponent(f);
 for (const pg of pages) {
   const {f, t} = pg, km = hav(f, t) * 1.3, mins = km < 8 ? km / 30 * 60 : 16 + (km - 8) / 60 * 60,  // city streets ~30 km/h, then highways ~60 km/h
-    list = prices(km, mins);
+    list = prices(km, mins, cityOf(f), f, t);
   const lo = Math.round(list[0].p * (1 - list[0].s)), hi = Math.round(Math.max(...list.map(x => x.p * (1 + x.s))));
   const tc = cityOf(t), where = tc === pg.city || !CN[tc] ? `في ${CN[pg.city]}` : `بين ${CN[pg.city]} و${CN[tc]}`;
   const title = `كم سعر مشوار من ${f.name} إلى ${t.name}؟ | وفِّر`;

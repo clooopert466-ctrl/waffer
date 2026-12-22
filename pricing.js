@@ -13,11 +13,21 @@ window.WAFFER_PRICING = {
     // Uber factors fitted to real fares (short ~11 km and long ~91 km): Priority 20.98/172.98, Comfort 19.98-20.98/179.98,
     // UberXL 25.98/182.99 against UberX 16.95-17.96/159.94. Black has no Abha data: estimate.
     {id:'uber',   n:'أوبر', c:'#111111', q:'fit', r:{b:-1.2, k:1.622, m:0.15, min:10}, mu:[[1,0], [1.063,3], [1.12,0.9], [1.8,5], [1.098,7.4]],
-     p:['UberX','أوبر أولوية','Uber Comfort','Uber Black','UberXL'], sv:[['Uber Wait & Save', 0.79], ['UberX Saver', 0.85]]},
+     p:['UberX','أوبر أولوية','Uber Comfort','Uber Black','UberXL'], sv:[['Uber Wait & Save', 0.79], ['UberX Saver', 0.85]],
+     // Eastern Province (Khobar, Al Khuzama, Tue 22 Dec 2026 11:44, no surge), road km, X/Saver/Wait&Save:
+     // ~1 km 12.95/9.91/8.13 (Comfort 16.99, Black 27.98) · Rashid Mall 15.1 km 25.96/20.92/19.61 (Comfort 32.97)
+     // · Mall of Dhahran 17.8 km 25.96/19.91/19.38 (XL 31.97, Comfort 32.97) · DMM 60.2 km 116.96/98.91/79.21 (XL 163.97).
+     // In town X ≈ 12.3 + 0.82/km; the airport is ~1.9× that line: zone dmm.
+     cities:{dammam:{r:{b:12.3, k:0.82, m:0, min:12.9}, mu:[[1,0], [1.063,3], [1.27,0], [1.8,5], [1.23,0]],
+       sv:[['Uber Wait & Save', 0.75], ['UberX Saver', 0.80]]}}},
     // Careem on the same short trip (10.6 km, 13 min): Go 16.39 and 17.93, Budget 14.05 and 13.95, Comfort 20.98,
     // Max 25.02. Business is Careem's top class: estimate.
     {id:'careem', n:'كريم', c:'#2fb35b', q:'fit', r:{b:-4.65, k:1.874, m:0.15, min:10}, mu:[[1,0], null, [1.17,0], [1.6,0], [1.46,0]],
-     p:['كريم Go','','كريم Comfort','كريم Business','كريم Max'], sv:[['كريم Go توفير', 0.816]]},
+     p:['كريم Go','','كريم Comfort','كريم Business','كريم Max'], sv:[['كريم Go توفير', 0.816]],
+     // Eastern Province (same place, 11:46), Go/Budget/Comfort: ~1.3 km 12.94/9.95/14.98 · Rashid Mall 15.1 km
+     // 29.93/21.95/31.98 · Mall of Dhahran 17.8 km 32.95/23.95/34.98 · DMM 60.2 km 140.96/75.95/147.97.
+     // In town Go = 11.38 + 1.219/km; Comfort = Go + 2; Budget ≈ 0.74×. Airport: Go ~1.66×, Budget ~1.21×: zone dmm.
+     cities:{dammam:{r:{b:11.38, k:1.219, m:0, min:10}, mu:[[1,0], null, [1,2], [1.6,0], [1.46,0]], sv:[['كريم Go توفير', 0.74]]}}},
     // Bolt, Kaiian, SAMA and Eco Ride fitted to one real set of fares each on that trip (Dec 2026, night, no surge):
     // Bolt 16 / Priority 19 / Wait & Save 15 / Comfort 19 / XL 23; SAMA Economy 15.75 / Lady 22.49;
     // Kaiian (old, replaced below) Small 16 / Medium 27 / Family 36; Jeeny Eco Lite 11.95 / Priority 15.93.
@@ -64,11 +74,11 @@ window.WAFFER_PRICING = {
   },
 
   // Areas with their own price factor (f) for trips that start or end inside them (r in km), such as airports.
-  // f applies to every app; apps:{id:factor} overrides it for one app when measured. Kaiian and Jeeny at DMM so far.
+  // f applies to every app; apps:{id:factor} overrides it for one app when measured. Measured at DMM only so far (Dec 2026); Riyadh/Jeddah airports not measured.
   zones: [
     {id:'ruh', n:'مطار الملك خالد', lat:24.9586, lon:46.7110, r:4, f:1},
     {id:'jed', n:'مطار الملك عبدالعزيز', lat:21.6840, lon:39.1635, r:4, f:1},
     {id:'ahb', n:'مطار أبها', lat:18.2417, lon:42.6538, r:3, f:1},
-    {id:'dmm', n:'مطار الملك فهد', lat:26.4688, lon:49.7968, r:5, f:1, apps:{kaiian:1.17, jeeny:1.3}}
+    {id:'dmm', n:'مطار الملك فهد', lat:26.4688, lon:49.7968, r:5, f:1, apps:{kaiian:1.17, jeeny:1.3, uber:1.9, careem:1.66, 'careem|كريم Go توفير':1.21}}
   ]
 };
