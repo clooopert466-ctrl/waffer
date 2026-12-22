@@ -58,7 +58,7 @@ body.s-route{--sheet:52vh}
 .sorts button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 0 rgb(0 0 0/.15)}
 .cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:99px;background:var(--acc);color:#fff;font-size:12px;margin-inline-start:4px}
 .cls{overflow-x:auto;scrollbar-width:none}
-.cls button{flex:none;min-height:36px;padding:0 16px;border-radius:99px;border:1.5px solid transparent;background:var(--soft);font-size:14px;font-weight:600}
+.cls button{flex:none;min-height:36px;padding:0 14px;border-radius:99px;border:1.5px solid transparent;background:var(--soft);font-size:14px;font-weight:600}
 .cls button[aria-pressed=true]{border-color:var(--acc);background:var(--bg);color:var(--acc)}
 .trip{margin:2px 0 10px;color:var(--mut);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 14px}
 .trip b{color:var(--ink)}

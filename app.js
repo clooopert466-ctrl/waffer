@@ -170,7 +170,7 @@ const $$ = s => document.querySelectorAll(s);
 const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
 // ---------- saved state (same key as the first version, so nothing is lost) ----------
-let st = {rates:{}, mult:{}, cal:{}, custom:[], recent:[], home:null, work:null, off:[], maxP:null, seats:0};
+let st = {rates:{}, mult:{}, cal:{}, custom:[], recent:[], home:null, work:null, off:[], maxP:null};
 try { Object.assign(st, JSON.parse(localStorage.getItem('waffer2') || '{}')); } catch (e) {}
 for (const k of ['rates','mult','cal']) if (!st[k] || typeof st[k] !== 'object') st[k] = {};
 for (const k of ['custom','recent','off']) if (!Array.isArray(st[k])) st[k] = [];
@@ -187,7 +187,7 @@ const rate = a => Object.assign({}, a.r, st.rates[a.id] || {});
 const mult = (c, a) => (a && a.mu ? a.mu[c] : MULT[c]);
 const cal = id => st.cal[id] || {f:1, n:0, w:null, wn:0};
 
-let ui = {from:null, to:null, editing:'to', sort:'cheap', cls:'all', when:null, me:null, route:null, items:[], mapPick:false, saveAs:null};
+let ui = {from:null, to:null, editing:'to', sort:'cheap', cls:'0', when:null, me:null, route:null, items:[], mapPick:false, saveAs:null};
 
 // ---------- screens: home → search → route ----------
 function screen(s) { document.body.className = 's-' + s; setTimeout(() => map.resize(), 260); }
@@ -354,7 +354,7 @@ function drawSugg() {
 function pick(p) {
   if (p.last) {
     ui.to = p.last.to; ui.from = p.last.from.name === ME && ui.me ? ui.me : p.last.from;
-    setCls(p.last.cls || 'all'); setSort(p.last.sort || 'cheap'); ui.updated = null;
+    setCls(p.last.cls); setSort(p.last.sort || 'cheap'); ui.updated = null;
     $('q').value = ''; $('q').blur(); route(); return;
   }
   if (p.set) { ui.saveAs = p.set; $('q').value = ''; $('q').placeholder = p.set === 'home' ? 'عنوان البيت' : 'عنوان العمل'; $('q').focus(); drawSugg(); return; }
@@ -664,7 +664,7 @@ function etaFor(k, range, f = 1) {
   const h = (ui.when || new Date()).getHours(), night = h < 6 ? 2 : 0;
   return {lo:range[0] + night, hi:range[1] + night, real:false};
 }
-function filterCount() { return st.off.length + (st.maxP ? 1 : 0) + (st.seats ? 1 : 0); }
+function filterCount() { return st.off.length + (st.maxP ? 1 : 0); }
 // A price this person typed or read from a screenshot for this same trip, in the last 6 hours: shown as is.
 const SEEN_MS = 6 * 3600e3;
 const tripKey = () => ui.from && ui.to ? rk(ui.from, ui.to) : '';
@@ -683,8 +683,7 @@ const priceHtml = x => !x.r ? '<small class="unk">السعر داخل التطب
   : `<bdi dir="ltr">${rangeTxt(x.r)}</bdi><small>ريال</small>`;
 const priceTxt = x => !x.r ? '' : x.exact ? `${x.p.toFixed(2)} ر.س` : `${rangeTxt(x.r)} ريال`;
 // Why an option stands out, among what is on screen now (follows the class filter and the sort):
-// the cheapest known price, the quickest pickup, and with "all classes" the biggest saving against
-// the dearest option of the same class.
+// the cheapest known price.
 function markWhy(list) {
   for (const x of list) { x.why = []; x.save = 0; }
   const known = list.filter(x => x.r); if (!known.length) return;
@@ -692,10 +691,6 @@ function markWhy(list) {
   for (const x of known) x.save = Math.round(top[x.c] - x.p);
   const cheap = known.reduce((m, x) => x.p < m.p ? x : m);
   cheap.why.push('الأرخص');
-  if (ui.cls === 'all') {
-    const best = known.filter(x => x !== cheap && x.save >= 2).sort((a, b) => b.save - a.save)[0];
-    if (best && best.save > cheap.save) best.why.push('أعلى توفير');
-  }
 }
 function drawResults() {
   const R = ui.route; if (!R) return;
@@ -718,9 +713,7 @@ function drawResults() {
   for (const a0 of APPS) {
     const a = appIn(a0);
     if (st.off.includes(a.id)) continue;
-    if (ui.cls === 'x' && !a.mine) continue;
-    for (const c of (ui.cls === 'all' || ui.cls === 'x') ? [0,1,2,3,4] : [+ui.cls]) {
-      if (st.seats && c !== 4) continue;
+    for (const c of [+ui.cls]) {
       const mu = mult(c, a); if (!mu) continue;
       const r = rate(a);
       const raw = Math.max(r.min * mu[0], (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mu[0] + mu[1]);
@@ -758,7 +751,6 @@ function drawResults() {
     </button></li>`).join('');
   updBook(); chips();
   saveLast();
-  $('clsX').classList.toggle('hide', !st.custom.length);
 }
 $('trip').addEventListener('click', e => {
   if (e.target.closest('#refresh')) refresh();
@@ -897,16 +889,13 @@ window.wafferExport = () => ({events:events(), accuracy:accuracy()});
 function drawFilters() {
   $('appT').innerHTML = APPS.map(a => `<label>${a.n}<input type="checkbox" data-app="${a.id}" ${st.off.includes(a.id) ? '' : 'checked'}></label>`).join('');
   $('maxP').value = st.maxP || '';
-  $$('#seats button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === (st.seats || 0)));
 }
 $('filtB').addEventListener('click', () => { drawFilters(); $('filtD').showModal(); });
-$$('#seats button').forEach(b => b.addEventListener('click', () => $$('#seats button').forEach(x => x.setAttribute('aria-pressed', x === b))));
-$('fclear').addEventListener('click', () => { st.off = []; st.maxP = null; st.seats = 0; drawFilters(); });
+$('fclear').addEventListener('click', () => { st.off = []; st.maxP = null; drawFilters(); });
 $('filtD').addEventListener('close', () => {
   if ($('filtD').returnValue !== 'ok') return;
   st.off = [...$$('#appT input')].filter(i => !i.checked).map(i => i.dataset.app);
   st.maxP = +$('maxP').value || null;
-  st.seats = +([...$$('#seats button')].find(b => b.getAttribute('aria-pressed') === 'true')?.dataset.n || 0);
   save(); drawResults();
 });
 
@@ -949,7 +938,8 @@ $('menu').addEventListener('click', e => {
   if (go) page(go);
 });
 function setSort(v) { v = 'cheap'; ui.sort = v; $$('.sorts [data-s]').forEach(x => x.setAttribute('aria-pressed', x.dataset.s === v)); }
-function setCls(v) { ui.cls = v; $$('#cls [data-c]').forEach(x => x.setAttribute('aria-pressed', x.dataset.c === v)); }
+// One class at a time, so the list stays short; anything else (an old saved "all") becomes the normal class.
+function setCls(v) { ui.cls = v = /^[0-4]$/.test(v) ? String(v) : '0'; $$('#cls [data-c]').forEach(x => x.setAttribute('aria-pressed', x.dataset.c === v)); }
 $$('.sorts [data-s]').forEach(b => b.addEventListener('click', () => { ui.sel = 0; setSort(b.dataset.s); drawResults(); }));
 $$('#cls [data-c]').forEach(b => b.addEventListener('click', () => { ui.sel = 0; setCls(b.dataset.c); drawResults(); }));
 $('res').addEventListener('click', e => {
@@ -1070,7 +1060,7 @@ async function onReturn() {
     if (!ui.route || !ui.to || hav(ui.to, v.to) > 0.05) {
       ui.to = v.to; ui.from = v.from.name === ME && ui.me ? ui.me : v.from;
       if (v.when) setWhen(new Date(v.when));
-      setCls(v.cls || 'all'); setSort(v.sort || 'cheap');
+      setCls(v.cls); setSort(v.sort || 'cheap');
       ui.keep = {app:v.q.app, product:v.q.product};
       await route();
     } else { ui.keep = {app:v.q.app, product:v.q.product}; drawResults(); }
