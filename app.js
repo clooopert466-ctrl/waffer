@@ -726,7 +726,7 @@ function drawResults() {
       list.push({a, c, raw, p, w:k.w, name:a.p[c], src:priceSrc(a.id, a.p[c], t), eta:etaFor(k, ETA[c])});
       if (c === 0 && a.sv) for (const [svName, svF] of a.sv) {
         const sp = Math.max(r.min * svF, raw * svF) * zf * k.f * crowdF(a.id, svName, t);
-        list.push({a, c, raw:raw * svF, p:sp, w:k.w, name:svName, saver:1, src:priceSrc(a.id, svName, t), eta:etaFor(k, ETA.saver, 1.8)});
+        list.push({a, c, raw:raw * svF, p:sp, w:k.w, name:svName, saver:1, svF, src:priceSrc(a.id, svName, t), eta:etaFor(k, ETA.saver, 1.8)});
       }
     }
   }
@@ -742,6 +742,8 @@ function drawResults() {
   if (ui.sort === 'fast') list.sort((x, y) => unk(x) - unk(y) || etaMid(x) - etaMid(y) || x.p - y.p);
   else list.sort((x, y) => unk(x) - unk(y) || x.p - y.p);
   markWhy(list);
+  const tip = laterTip(list);
+  if (tip) { $('trip').insertAdjacentHTML('beforeend', `<button type="button" id="later" class="tip" data-at="${+tip.d}">💡 لو تطلع ${tip.lbl}، توفر قرابة <bdi dir="ltr">${tip.save}</bdi> ريال</button>`); }
   const wait = x => `توصلك خلال <bdi dir="ltr">${x.eta.lo}-${x.eta.hi}</bdi> د`;
   if (ui.keep) { const j = list.findIndex(x => x.a.id === ui.keep.app && x.name === ui.keep.product); if (j >= 0) ui.sel = j; ui.keep = null; }
   if (!(ui.sel < list.length)) ui.sel = 0;
@@ -755,7 +757,33 @@ function drawResults() {
   saveLast();
   $('clsX').classList.toggle('hide', !st.custom.length);
 }
-$('trip').addEventListener('click', e => { if (e.target.closest('#refresh')) refresh(); });
+$('trip').addEventListener('click', e => {
+  if (e.target.closest('#refresh')) refresh();
+  const l = e.target.closest('#later'); if (l) { track('later_tip', {}); setWhen(new Date(+l.dataset.at)); toast('غيّرنا وقت المشوار، تقدر ترجعه «الحين» من فوق'); }
+});
+// Leaving a bit later can be cheaper when it is rush hour now. The same estimate (pricing.js) worked out every
+// 15 minutes for the next 2 hours; a tip shows only when the cheapest option would cost at least 4 riyals and
+// 10% less. The earliest time that gets (almost) the most saving is offered. Estimate, so "قرابة".
+function priceAt(x, t) {
+  const R = ui.route, mins = R.mins * SLOW[t], r = rate(x.a), mu = mult(x.c, x.a); if (!mu) return Infinity;
+  let raw = Math.max(r.min * mu[0], (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mu[0] + mu[1]);
+  if (x.saver) raw = Math.max(r.min * x.svF, raw * x.svF);
+  return raw * zoneF() * cal(x.a.id).f * crowdF(x.a.id, x.name, t);
+}
+function laterTip(list) {
+  const start = ui.when || new Date(), t0 = trafficAt(start); if (!t0 || !list.length) return null;
+  const cheapest = t => Math.min(...list.map(x => priceAt(x, t)));
+  const now = cheapest(t0), opts = [];
+  for (let k = 1; k <= 8; k++) {
+    const d = new Date(+start + k * 15 * 6e4); d.setMinutes(Math.ceil(d.getMinutes() / 15) * 15, 0, 0);
+    const t = trafficAt(d); if (t < t0) opts.push({d, save:now - cheapest(t)});
+  }
+  const top = Math.max(0, ...opts.map(o => o.save));
+  if (top < 4 || top < now * 0.1) return null;
+  const o = opts.find(o => o.save >= top - 1);
+  const mins = Math.round((o.d - start) / 6e4);
+  return {d:o.d, save:Math.floor(o.save), lbl:mins <= 60 ? `بعد ${mins} دقيقة (${hm(o.d)})` : `الساعة ${hm(o.d)}`};
+}
 // Fresh prices without leaving the screen: newest shared corrections and the current time, same trip.
 async function refresh() {
   const b = $('refresh'); if (b) b.disabled = true;
