@@ -64,7 +64,8 @@ body.s-route{--sheet:52vh}
 .trip b{color:var(--ink)}
 .res{list-style:none;margin:0;padding:0}
 .res button{width:100%;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:0 12px;align-items:center;text-align:start;background:none;border-bottom:1px solid var(--line);padding:10px 4px;border-radius:0}
-.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800}
+.av{position:relative;overflow:hidden;width:40px;height:40px;border-radius:50%;box-shadow:0 0 0 1px var(--line);display:grid;place-items:center;color:#fff;font-weight:800}
+.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .tag{display:none;font-size:11px;background:var(--acc);color:#fff;border-radius:99px;padding:0 8px;margin-inline-start:6px;font-weight:600;vertical-align:middle}
 .sub{font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:0 12px}

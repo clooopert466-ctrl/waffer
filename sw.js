@@ -1,6 +1,6 @@
 // Keeps the app and recently seen map tiles on the phone, so reopening is fast.
-const APP = 'waffer-app-v61', TILES = 'waffer-tiles-v3', MAX_TILES = 600;
-const SHELL = ['./', 'index.html', 'style.css', 'pricing.js', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'map-style.json',
+const APP = 'waffer-app-v62', TILES = 'waffer-tiles-v3', MAX_TILES = 600;
+const SHELL = ['./', 'index.html', 'style.css', 'pricing.js', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'map-style.json', ...['uber', 'careem', 'bolt', 'jeeny', 'kaiian', 'sama', 'ecoride'].map(n => `logos/${n}.jpg`),
   'https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css', 'https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js', 'https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== APP && k !== TILES).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

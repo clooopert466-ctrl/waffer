@@ -692,6 +692,9 @@ function markWhy(list) {
   const cheap = known.reduce((m, x) => x.p < m.p ? x : m);
   cheap.why.push('الأرخص');
 }
+// The app's own icon (logos/, from its App Store listing), to show whose price it is; the letter stays underneath
+// for apps the person added, or if the picture does not load.
+const logo = a => `<span class="av" style="background:${a.c}">${a.n.charAt(0)}${a.mine ? '' : `<img src="logos/${a.id}.jpg" alt="" width="40" height="40" onerror="this.remove()">`}</span>`;
 function drawResults() {
   const R = ui.route; if (!R) return;
   const t = trafficAt(ui.when || new Date());
@@ -745,8 +748,8 @@ function drawResults() {
   if (!(ui.sel < list.length)) ui.sel = 0;
   if (!list.length) { $('res').innerHTML = '<li class="empty">ما فيه خيار يناسب الفلاتر. خفّف الفلاتر عشان تطلع لك خيارات.</li>'; updBook(); chips(); return; }
   $('res').innerHTML = list.map((x, j) => `<li><button type="button" data-i="${j}" aria-pressed="${j === ui.sel}"${x.flash ? ' class="flash"' : ''}>
-      <span class="av" style="background:${x.a.c}">${x.a.n.charAt(0)}</span>
-      <span><span class="nm">${x.name}${x.why[0] === 'الأرخص' ? '<span class="why">الأرخص</span>' : ''}</span><span class="sub">${wait(x)}${x.c === 4 ? `<span>👤 <bdi dir="ltr">${SEATS[x.c]}</bdi></span>` : ''}</span></span>
+      ${logo(x.a)}
+      <span><span class="nm">${x.name}${x.why[0] === 'الأرخص' ? '<span class="why">الأرخص</span>' : ''}</span><span class="sub">${x.name.includes(x.a.n) ? '' : `<span>${x.a.n}</span>`}${wait(x)}${x.c === 4 ? `<span>👤 <bdi dir="ltr">${SEATS[x.c]}</bdi></span>` : ''}</span></span>
       <span class="pr">${priceHtml(x)}${srcBadge(x)}</span>
     </button></li>`).join('');
   updBook(); chips();
