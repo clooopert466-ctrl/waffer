@@ -810,10 +810,17 @@ function page(name) {
        <button type="button" data-act="copy"><i style="background:#7b61ff">⧉</i>انسخ الرابط</button>
        ${navigator.share ? '<button type="button" data-act="share"><i style="background:#141414">⋯</i>المزيد</button>' : ''}
       </div>`;
+  } else if (name === 'contact') {
+    h = `<h2>تواصل معنا</h2><p>عندك استفسار أو اقتراح، أو سعر طلع غلط؟ اكتب لنا.</p>
+      <div class="kinds" id="msgK" role="group" aria-label="نوع الرسالة">${[['ask', 'استفسار'], ['idea', 'اقتراح'], ['price', 'سعر غلط'], ['bug', 'مشكلة']].map(([k, l], i) => `<button type="button" data-kind="${k}" aria-pressed="${!i}">${l}</button>`).join('')}</div>
+      <textarea id="msgT" maxlength="500" rows="5" placeholder="اكتب رسالتك هنا" aria-label="رسالتك"></textarea>
+      <input id="msgC" maxlength="80" autocomplete="off" placeholder="جوالك أو إيميلك للرد (اختياري)" aria-label="جوالك أو إيميلك للرد، اختياري">
+      <p class="sub">نستخدم جوالك أو إيميلك للرد عليك بس. ما نرسل موقعك ولا مشاويرك.</p>
+      <button type="button" class="pri" id="msgGo" style="width:100%">إرسال</button>`;
   } else if (name === 'about') {
     h = `<h2>عن وفِّر</h2><p>وفِّر يقارن سعر مشوارك التقريبي بين تطبيقات التوصيل ويرتبها من الأرخص.</p>
       <p>ما يحتاج حساب، وما يربط حساباتك في أي تطبيق، وكل بياناتك محفوظة في جوالك بس. الأسعار تقديرية، وتتحسن من الأسعار اللي يرسلها المستخدمين.</p><p>لما ترسل سعر، نرسل المدينة واسم التطبيق والفئة والمسافة ومدة المشوار والساعة والسعر بس. ما نرسل موقعك ولا أي شي يعرّف عنك.</p>
-      <p>نحسب عدد مرات فتح التطبيق ومن وين جا الزائر بس، بدون كوكيز وبدون أي بيانات شخصية.</p><p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط من OpenFreeMap وبيانات OpenStreetMap، والبحث من Photon (komoot) و Nominatim، ومسافة الطريق من OSRM و Valhalla (FOSSGIS).</p><p>أوقات وصول السيارة تقديرية.</p>`;
+      <p>نحسب عدد مرات فتح التطبيق ومن وين جا الزائر بس، بدون كوكيز وبدون أي بيانات شخصية.</p><p>وفِّر غير تابع لأي تطبيق توصيل. الخرائط من OpenFreeMap وبيانات OpenStreetMap، والبحث من Photon (komoot) و Nominatim، ومسافة الطريق من OSRM و Valhalla (FOSSGIS).</p><p>رسائل «تواصل معنا» توصل لصاحب الموقع بس. وإذا كتبت جوالك أو إيميلك نستخدمه للرد عليك.</p>`;
   }
   $('pageB').innerHTML = h;
   $('page').showModal();
@@ -824,8 +831,26 @@ $('pageB').addEventListener('click', async e => {
   if (d.set) { $('page').close(); ui.saveAs = d.set; openSearch('to'); $('q').placeholder = d.set === 'home' ? 'عنوان البيت' : 'عنوان العمل'; drawSugg(); }
   else if (d.clr) { if (d.clr === 'recent') st.recent = []; else st[d.clr] = null; save(); page(d.clr === 'recent' ? 'places' : 'places'); toast('تم'); }
   else if (d.act === 'copy') { try { await navigator.clipboard.writeText(SITE); toast('انسخ الرابط'); } catch (err) { toast(SITE); } }
+  else if (d.kind) $$('#msgK button').forEach(b => b.setAttribute('aria-pressed', b === t));
+  else if (t.id === 'msgGo') sendMessage(t);
   else if (d.act === 'share') { try { await navigator.share({title:'وفِّر', text:'قارن أسعار المشاوير', url:SITE}); } catch (err) {} }
 });
+
+// Contact box (see supabase.sql, table messages): the text, its kind, and a phone or email only if the person left
+// one. The text stays in the box when sending fails, so nothing written is lost.
+async function sendMessage(btn) {
+  const body = $('msgT').value.trim();
+  if (body.length < 3) { toast('اكتب رسالتك أول'); $('msgT').focus(); return; }
+  btn.disabled = true;
+  let ok = false;
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/messages`, {method:'POST', headers:Object.assign({'Content-Type':'application/json', Prefer:'return=minimal'}, sbH()),
+      body:JSON.stringify({kind:$$('#msgK [aria-pressed=true]')[0].dataset.kind, body, contact:$('msgC').value.trim()})});
+    ok = r.ok;
+  } catch (e) {}
+  btn.disabled = false;
+  if (ok) { $('page').close(); toast('وصلتنا رسالتك، شكراً لك'); } else toast('ما انرسلت. تأكد من النت وجرّب مرة ثانية');
+}
 
 // How close the estimates were, per app and class, from price_submitted events on this phone.
 function accuracy() {

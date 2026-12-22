@@ -126,3 +126,18 @@ select to_char(day, 'YYYY-MM') as month, app, count(*)::int as orders,
        count(distinct city)::int as cities
 from public.clicks group by 1, 2 order by 1 desc, orders desc;
 revoke all on public.clicks_monthly from anon, authenticated;
+
+-- ---------- Contact box (menu → «تواصل معنا») ----------
+-- What the person wrote, its kind and the time, plus a phone or email only if they chose to leave one for a reply.
+-- Anyone can send; only the owner can read (Table Editor → messages).
+create table if not exists public.messages (
+  id         bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  kind       text not null default 'ask' check (kind in ('ask', 'idea', 'price', 'bug')),
+  body       text not null check (char_length(btrim(body)) between 3 and 500),
+  contact    text not null default '' check (char_length(contact) <= 80)
+);
+alter table public.messages enable row level security;
+create policy "anyone can send a message" on public.messages for insert to anon with check (true);
+revoke all on public.messages from anon, authenticated;
+grant insert on public.messages to anon;
