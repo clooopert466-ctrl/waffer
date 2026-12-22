@@ -419,7 +419,7 @@ function parseAsk(raw) {
   const cl = [[/(عائلي|عايلي|عائليه|عايليه|عايله|عائله|xl|[5-7]\s*ركاب|سياره\s*كبيره|كبيره)/, '4'], [/(فخم|فخمه|فاخر|فاخره|vip|بلاك|black|لكس|لكزس)/, '3'],
     [/(مريح|مريحه|راحه|comfort|كومفورت)/, '2'], [/(اولويه|priority)/, '1'], [/(عادي|عاديه|رخيص|رخيصه|ارخص|الارخص)/, null]];
   for (const [re, c] of cl) { const r = new RegExp(`(?:^|\\s)(?:ب|بال|ال)?${re.source}(?=\\s|$)`); if (r.test(n)) { if (c) out.cls = c; if (/رخيص|ارخص/.test(n.match(r)[0])) out.sort = 'cheap'; hint = 1; blank(r); } }
-  const fast = /(?:^|\s)(اسرع|الاسرع|مستعجل|مستعجله|بسرعه|ضروري)(?=\s|$)/; if (fast.test(n)) { out.sort = 'fast'; hint = 1; blank(fast); }
+  const fast = /(?:^|\s)(اسرع|الاسرع|مستعجل|مستعجله|بسرعه|ضروري)(?=\s|$)/; if (fast.test(n)) { hint = 1; blank(fast); }
   const verb = /^\s*(?:(?:ابي|ابغي|ابغا|ابا|بغيت|ودي|وديني|وصلني|اروح|بروح|رايح|رايحه|نروح|مشوار|كم|بكم|سعر|المشوار|يوديني|توديني|روحه|ابغي اروح)\s+)+/;
   if (verb.test(n)) { hint = 1; blank(verb); }
   blank(/(?:^|\s)(بسياره|سياره|تاكسي|كابتن|لو سمحت|الله يعافيك|يا|المشوار|مشوار)(?=\s|$)/);
@@ -449,7 +449,7 @@ function askLabel(a) {
   const nm = t => { const k = kwOf(t); return k ? k[2] : t; };
   const day = d => { const t = new Date(); t.setHours(0, 0, 0, 0); const x = new Date(d); x.setHours(0, 0, 0, 0); const k = Math.round((x - t) / 864e5); return k === 0 ? 'اليوم' : k === 1 ? 'بكرة' : d.toLocaleDateString('ar-SA-u-nu-latn', {weekday:'long'}); };
   return [(a.from ? `من ${nm(a.from)} ` : '') + `إلى ${nm(a.to)}`, a.when ? `${day(a.when)} ${hm(a.when)}` : a.when === null ? 'الحين' : '',
-    a.cls ? CLS_N[a.cls] : '', a.sort === 'fast' ? 'الأسرع' : ''].filter(Boolean).join(' · ');
+    a.cls ? CLS_N[a.cls] : ''].filter(Boolean).join(' · ');
 }
 async function findPlace(t) {
   const k = kwOf(t);
@@ -608,19 +608,18 @@ function drawMap() {
   const a = ui.from, b = ui.to, R = ui.route; if (!a || !b || !R) return;
   for (const m of [mFrom, mTo]) if (m) m.remove();
   const t = trafficAt(ui.when || new Date()), mins = R.mins * SLOW[t];
-  const arrive = new Date((ui.when || new Date()).getTime() + mins * 6e4);
   mFrom = marker(a.lat, a.lon, a.name === ME ? 'nomk' : 'mk');
-  mTo = marker(b.lat, b.lon, 'mk to', hm(arrive));
+  mTo = marker(b.lat, b.lon, 'mk to', `<bdi dir="ltr">${Math.round(mins)}</bdi> د مشوار`);
   setTimeout(() => showRoute(R.geo, a, b), 280);
 }
 
-// Chips on the map for the chosen option: car arrival at the pickup, arrival time range at the destination.
+// Chips on the map: only the drive time. Where the captains are and how soon one comes is known only inside each
+// app (no app shares its cars with us), so no pickup time is shown unless this person reported one for that app.
 function chips() {
   const R = ui.route, x = ui.list && ui.list[ui.sel]; if (!R || !mFrom || !mTo) return;
-  const start = ui.when || new Date(), m = R.mins * SLOW[trafficAt(start)];
-  const at = d => hm(new Date(start.getTime() + d * 6e4));
-  mFrom.set(ui.from.name === ME ? 'nomk' : 'mk', x ? `<bdi dir="ltr">${Math.round((x.eta.lo + x.eta.hi) / 2)}</bdi> د` : '');
-  mTo.set('mk to', x ? `<bdi>${at(x.eta.lo + m)}</bdi> – <bdi>${at(x.eta.hi + m)}</bdi>` : at(m));
+  const m = R.mins * SLOW[trafficAt(ui.when || new Date())];
+  mFrom.set(ui.from.name === ME ? 'nomk' : 'mk', x && x.eta.real ? `<bdi dir="ltr">${Math.round((x.eta.lo + x.eta.hi) / 2)}</bdi> د` : '');
+  mTo.set('mk to', `<bdi dir="ltr">${Math.round(m)}</bdi> د مشوار`);
 }
 function rideHref(x) {
   const a = ui.from, b = ui.to, s = STORE[x.a.id];
@@ -679,7 +678,6 @@ const priceHtml = x => !x.r ? '<small class="unk">السعر داخل التطب
   : x.exact ? `<bdi dir="ltr">${x.p.toFixed(2)}</bdi><small>ر.س</small>`
   : `<bdi dir="ltr">${rangeTxt(x.r)}</bdi><small>ريال</small>`;
 const priceTxt = x => !x.r ? '' : x.exact ? `${x.p.toFixed(2)} ر.س` : `${rangeTxt(x.r)} ريال`;
-const etaMid = x => (x.eta.lo + x.eta.hi) / 2;
 // Why an option stands out, among what is on screen now (follows the class filter and the sort):
 // the cheapest known price, the quickest pickup, and with "all classes" the biggest saving against
 // the dearest option of the same class.
@@ -689,9 +687,7 @@ function markWhy(list) {
   const top = {}; for (const x of known) top[x.c] = Math.max(top[x.c] || 0, x.p);
   for (const x of known) x.save = Math.round(top[x.c] - x.p);
   const cheap = known.reduce((m, x) => x.p < m.p ? x : m);
-  const fast = list.reduce((m, x) => etaMid(x) < etaMid(m) || (etaMid(x) === etaMid(m) && (x.p || 1e9) < (m.p || 1e9)) ? x : m);
   cheap.why.push('الأرخص');
-  if (fast !== cheap) fast.why.push('الأسرع');
   if (ui.cls === 'all') {
     const best = known.filter(x => x !== cheap && x.save >= 2).sort((a, b) => b.save - a.save)[0];
     if (best && best.save > cheap.save) best.why.push('أعلى توفير');
@@ -739,18 +735,18 @@ function drawResults() {
   if (st.maxP) list = list.filter(x => !(x.r && x.r.lo > st.maxP));
   ui.list = list;
   const unk = x => x.r ? 0 : 1;
-  if (ui.sort === 'fast') list.sort((x, y) => unk(x) - unk(y) || etaMid(x) - etaMid(y) || x.p - y.p);
-  else list.sort((x, y) => unk(x) - unk(y) || x.p - y.p);
+  list.sort((x, y) => unk(x) - unk(y) || x.p - y.p);
   markWhy(list);
   const tip = laterTip(list);
   if (tip) { $('trip').insertAdjacentHTML('beforeend', `<button type="button" id="later" class="tip" data-at="${+tip.d}">💡 لو تطلع ${tip.lbl}، توفر قرابة <bdi dir="ltr">${tip.save}</bdi> ريال</button>`); }
-  const wait = x => `توصلك خلال <bdi dir="ltr">${x.eta.lo}-${x.eta.hi}</bdi> د`;
+  // Pickup time only from this person's own reports for that app; otherwise nothing (no made-up times).
+  const wait = x => x.eta.real ? `<span>وصل لك خلال <bdi dir="ltr">${x.eta.lo}-${x.eta.hi}</bdi> د آخر مرة</span>` : '';
   if (ui.keep) { const j = list.findIndex(x => x.a.id === ui.keep.app && x.name === ui.keep.product); if (j >= 0) ui.sel = j; ui.keep = null; }
   if (!(ui.sel < list.length)) ui.sel = 0;
   if (!list.length) { $('res').innerHTML = '<li class="empty">ما فيه خيار يناسب الفلاتر. خفّف الفلاتر عشان تطلع لك خيارات.</li>'; updBook(); chips(); return; }
   $('res').innerHTML = list.map((x, j) => `<li><button type="button" data-i="${j}" aria-pressed="${j === ui.sel}"${x.flash ? ' class="flash"' : ''}>
       <span class="av" style="background:${x.a.c}">${x.a.n.charAt(0)}</span>
-      <span><span class="nm">${x.name}${x.why[0] === 'الأرخص' ? '<span class="why">الأرخص</span>' : ''}</span><span class="sub"><span>${wait(x)}</span>${x.c === 4 ? `<span>👤 <bdi dir="ltr">${SEATS[x.c]}</bdi></span>` : ''}</span></span>
+      <span><span class="nm">${x.name}${x.why[0] === 'الأرخص' ? '<span class="why">الأرخص</span>' : ''}</span><span class="sub">${wait(x)}${x.c === 4 ? `<span>👤 <bdi dir="ltr">${SEATS[x.c]}</bdi></span>` : ''}</span></span>
       <span class="pr">${priceHtml(x)}${srcBadge(x)}</span>
     </button></li>`).join('');
   updBook(); chips();
@@ -945,7 +941,7 @@ $('menu').addEventListener('click', e => {
   if (e.target === $('menu') || go === 'close') { $('menu').close(); return; }
   if (go) page(go);
 });
-function setSort(v) { ui.sort = v; $$('.sorts [data-s]').forEach(x => x.setAttribute('aria-pressed', x.dataset.s === v)); }
+function setSort(v) { v = 'cheap'; ui.sort = v; $$('.sorts [data-s]').forEach(x => x.setAttribute('aria-pressed', x.dataset.s === v)); }
 function setCls(v) { ui.cls = v; $$('#cls [data-c]').forEach(x => x.setAttribute('aria-pressed', x.dataset.c === v)); }
 $$('.sorts [data-s]').forEach(b => b.addEventListener('click', () => { ui.sel = 0; setSort(b.dataset.s); drawResults(); }));
 $$('#cls [data-c]').forEach(b => b.addEventListener('click', () => { ui.sel = 0; setCls(b.dataset.c); drawResults(); }));
