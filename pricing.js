@@ -68,7 +68,11 @@ window.WAFFER_PRICING = {
 
   // Traffic levels: 0 normal, 1 busy, 2 rush hour. surge raises the estimate, slow stretches the trip time.
   // Starting guesses, not measured: people's reports per traffic level correct them (fare_factors keeps t).
-  traffic: {labels:['عادي', 'زحمة', 'ذروة'], surge:[1, 1.15, 1.4], slow:[1, 1.25, 1.6]},
+  traffic: {labels:['عادي', 'زحمة', 'ذروة'], surge:[1, 1.15, 1.4],
+    // Eastern Province: no surcharge until one is measured. Khobar → DMM on 22 Dec 2026 at 20:52 (seen in a comparison
+    // app) against 11:45 the same day: Bolt 89 / 99, UberX Saver 89.90 / 98.91, Wait & Save 85.62 / 79.21, so no rise.
+    // Rush hour is not measured; the page warns that prices can go up then.
+    surgeBy:{dammam:[1, 1, 1]}, slow:[1, 1.25, 1.6]},
 
   // When the roads are busy, by city, in local time (hours as decimals: 6.5 = 6:30). Days: 0 Sunday … 6 Saturday.
   // Work days are Sunday to Thursday, so rush hour is only on those days. Hours are approximate (تقريباً), from

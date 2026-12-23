@@ -20,7 +20,7 @@ const STORE = {
 const PAL = ['#7b61ff','#0099cc','#e0559b','#8a6d3b','#2e7d6b','#c2185b'];
 // Classes: 0 standard, 1 priority (faster pickup), 2 comfort, 3 luxury (Black), 4 family (XL).
 const CLS = ['عادي','أولوية','راحة','فاخرة','عائلية'], MULT = [[1,0],[1.2,0],[1.2,0],[1.8,0],[1.5,0]], SEATS = ['1-4','1-4','1-4','1-4','1-6'];
-const SURGE = PRICING.traffic.surge, TRAFFIC = PRICING.traffic.labels, SLOW = PRICING.traffic.slow;
+const TRAFFIC = PRICING.traffic.labels, SLOW = PRICING.traffic.slow;
 // How long until the car reaches you, in minutes [low, high]. Estimates only, until the user logs real waits.
 const ETA = {0:[3,7], 1:[2,5], 2:[5,10], 3:[7,14], 4:[6,12], saver:[6,14]};
 const NOM = 'https://nominatim.openstreetmap.org';
@@ -139,15 +139,22 @@ function priceRange(x, km) {
 const rangeTxt = r => r ? (r.lo === r.hi ? `${r.lo}` : `${r.lo}–${r.hi}`) : '';
 // Where a product's price comes from: 'mine' (this phone's reports), 'crowd' (people's reports in this city or
 // overall) or '' (starting estimate only). Shown as a small badge so people know which prices are backed by reports.
+const surgeAt = t => ((PRICING.traffic.surgeBy || {})[ui.city] || PRICING.traffic.surge)[t];
+// People's reports for one product: this city first. Reports from other cities count only where the app uses the same
+// starting rates; an app with its own rates here (pricing.js, cities) was fitted here, so they would only skew it.
+const crowdOf = (id, name, t) => {
+  const c = ui.city || 'other', own = BASE.find(a => a.id === id && a.cities && a.cities[c]);
+  return CROWD[`${c}|${id}|${name}|${t}`] || CROWD[`${c}|${id}|${name}|`]
+    || (own ? 0 : CROWD[`|${id}|${name}|${t}`] || CROWD[`|${id}|${name}|`]) || 0;
+};
 const priceSrc = (id, name, t) => {
   const c = ui.city || 'other';
   if (st.pf && st.pf[`${c}|${id}|${name}`]) return 'mine';
-  return CROWD[`${c}|${id}|${name}|${t}`] || CROWD[`${c}|${id}|${name}|`] || CROWD[`|${id}|${name}|${t}`] || CROWD[`|${id}|${name}|`] ? 'crowd' : '';
+  return crowdOf(id, name, t) ? 'crowd' : '';
 };
 const crowdF = (id, name, t) => {
   const c = ui.city || 'other';
-  return (st.pf && st.pf[`${c}|${id}|${name}`]) || CROWD[`${c}|${id}|${name}|${t}`] || CROWD[`${c}|${id}|${name}|`]
-    || CROWD[`|${id}|${name}|${t}`] || CROWD[`|${id}|${name}|`] || 1;
+  return (st.pf && st.pf[`${c}|${id}|${name}`]) || crowdOf(id, name, t) || 1;
 };
 // Visit counter, in the same Supabase database (see supabase.sql): one row per opening, with the day (Riyadh time),
 // whether this phone is new today, and where the visit came from (?src= / utm_source, else the referring site's name).
@@ -725,7 +732,7 @@ function drawResults() {
     for (const c of [+ui.cls]) {
       const mu = mult(c, a); if (!mu) continue;
       const r = rate(a);
-      const raw = Math.max(r.min * mu[0], (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mu[0] + mu[1]);
+      const raw = Math.max(r.min * mu[0], (r.b + r.k * R.km + r.m * mins) * surgeAt(t) * mu[0] + mu[1]);
       const k = cal(a.id), p = raw * zoneF(a.id, a.p[c]) * k.f * crowdF(a.id, a.p[c], t);
       list.push({a, c, raw, p, w:k.w, name:a.p[c], src:priceSrc(a.id, a.p[c], t), eta:etaFor(k, ETA[c])});
       // A variant of the normal class: its factor f and an optional fixed extra (SAMA Lady is about 1.16× + 4.6).
@@ -770,7 +777,7 @@ $('trip').addEventListener('click', e => {
 // 10% less. The earliest time that gets (almost) the most saving is offered. Estimate, so "قرابة".
 function priceAt(x, t) {
   const R = ui.route, mins = R.mins * SLOW[t], r = rate(x.a), mu = mult(x.c, x.a); if (!mu) return Infinity;
-  let raw = Math.max(r.min * mu[0], (r.b + r.k * R.km + r.m * mins) * SURGE[t] * mu[0] + mu[1]);
+  let raw = Math.max(r.min * mu[0], (r.b + r.k * R.km + r.m * mins) * surgeAt(t) * mu[0] + mu[1]);
   if (x.saver) raw = Math.max(r.min * x.svF, raw * x.svF + (x.svAdd || 0));
   return raw * zoneF(x.a.id, x.name) * cal(x.a.id).f * crowdF(x.a.id, x.name, t);
 }
@@ -1013,7 +1020,7 @@ function estFor(a, name) {
   const R = ui.route; if (!R) return null;
   a = appIn(a);
   const t = trafficAt(ui.when || new Date()), mins = R.mins * SLOW[t], r = rate(a);
-  const base = (r.b + r.k * R.km + r.m * mins) * SURGE[t];
+  const base = (r.b + r.k * R.km + r.m * mins) * surgeAt(t);
   for (let c = 0; c < 5; c++) {
     const mu = mult(c, a); if (!mu) continue;
     const raw = Math.max(r.min * mu[0], base * mu[0] + mu[1]);
