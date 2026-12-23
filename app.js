@@ -694,9 +694,8 @@ function markWhy(list) {
   const cheap = known.reduce((m, x) => x.p < m.p ? x : m);
   cheap.why.push('الأرخص');
 }
-// The app's own icon (logos/, from its App Store listing), to show whose price it is; the letter stays underneath
-// for apps the person added, or if the picture does not load.
-const logo = a => `<span class="av" style="background:${a.c}">${a.n.charAt(0)}${a.mine ? '' : `<img src="logos/${a.id}.jpg" alt="" width="40" height="40" onerror="this.remove()">`}</span>`;
+// Each app is a colour and its first letter, not its logo: the apps are not partners.
+const logo = a => `<span class="av" style="background:${a.c}">${a.n.charAt(0)}</span>`;
 function drawResults() {
   const R = ui.route; if (!R) return;
   const t = trafficAt(ui.when || new Date());
