@@ -7,13 +7,15 @@ const PRICING = window.WAFFER_PRICING, BASE = PRICING.apps;
 // (it shows "Open" when the app is installed).
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const STORE = {
+  // pkg: the Android app id. Jeeny's comes from its own site's app links; Kaiian, SAMA and Eco Ride reuse their iPhone
+  // ids (not checked on a phone). A wrong or missing one only falls back to the Play Store search.
   // scheme: an iPhone link that opens the installed app (careem://, bolt://, jeeny:// checked on the owner's iPhone, Dec 2026; Kaiian and SAMA have none that works).
   careem:{ios:'https://apps.apple.com/sa/app/id592978487', android:'https://play.google.com/store/apps/details?id=com.careem.acma', pkg:'com.careem.acma', scheme:'careem://'},
   bolt:  {ios:'https://apps.apple.com/sa/app/id675033630', android:'https://play.google.com/store/apps/details?id=ee.mtakso.client', pkg:'ee.mtakso.client', scheme:'bolt://'},
-  jeeny: {ios:'https://apps.apple.com/sa/app/id1178701124', android:'https://play.google.com/store/search?q=Jeeny&c=apps', scheme:'jeeny://'},
-  kaiian:{ios:'https://apps.apple.com/sa/app/id1159653667', android:'https://play.google.com/store/search?q=Kaiian&c=apps'},
-  sama:  {ios:'https://apps.apple.com/sa/app/id1605081866', android:'https://play.google.com/store/search?q=SAMA%20rides&c=apps'},
-  ecoride:{ios:'https://apps.apple.com/sa/app/id6710196191', android:'https://play.google.com/store/search?q=Eco%20Ride&c=apps'}
+  jeeny: {ios:'https://apps.apple.com/sa/app/id1178701124', android:'https://play.google.com/store/search?q=Jeeny&c=apps', pkg:'me.com.easytaxi', scheme:'jeeny://'},
+  kaiian:{ios:'https://apps.apple.com/sa/app/id1159653667', android:'https://play.google.com/store/search?q=Kaiian&c=apps', pkg:'com.multibrains.taxi.passenger.kayantaxi'},
+  sama:  {ios:'https://apps.apple.com/sa/app/id1605081866', android:'https://play.google.com/store/search?q=SAMA%20rides&c=apps', pkg:'sama.passenger'},
+  ecoride:{ios:'https://apps.apple.com/sa/app/id6710196191', android:'https://play.google.com/store/search?q=Eco%20Ride&c=apps', pkg:'com.flutterdev.ourjourney'}
 };
 const PAL = ['#7b61ff','#0099cc','#e0559b','#8a6d3b','#2e7d6b','#c2185b'];
 // Classes: 0 standard, 1 priority (faster pickup), 2 comfort, 3 luxury (Black), 4 family (XL).
