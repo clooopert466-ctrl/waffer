@@ -9,7 +9,7 @@ const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform ==
 const STORE = {
   // pkg: the Android app id. Jeeny's comes from its own site's app links; Kaiian, SAMA and Eco Ride reuse their iPhone
   // ids (not checked on a phone). A wrong or missing one only falls back to the Play Store search.
-  // scheme: an iPhone link that opens the installed app (careem://, bolt://, jeeny://, ecoride:// checked on the owner's iPhone, Dec 2026; none found yet for Kaiian and SAMA).
+  // scheme: an iPhone link that opens the installed app (careem://, bolt://, jeeny://, ecoride:// checked on the owner's iPhone, Dec 2026; none for Kaiian and SAMA: ten or so tried).
   careem:{ios:'https://apps.apple.com/sa/app/id592978487', android:'https://play.google.com/store/apps/details?id=com.careem.acma', pkg:'com.careem.acma', scheme:'careem://'},
   bolt:  {ios:'https://apps.apple.com/sa/app/id675033630', android:'https://play.google.com/store/apps/details?id=ee.mtakso.client', pkg:'ee.mtakso.client', scheme:'bolt://'},
   jeeny: {ios:'https://apps.apple.com/sa/app/id1178701124', android:'https://play.google.com/store/search?q=Jeeny&c=apps', pkg:'me.com.easytaxi', scheme:'jeeny://'},
@@ -640,6 +640,9 @@ function rideHref(x) {
   if (IOS && x.a.id === 'bolt') return 'taxify://action/bookaride?' +
     (a && a.name !== ME ? `pickup_latitude=${a.lat}&pickup_longitude=${a.lon}&pickup_title=${encodeURIComponent(a.name)}` : 'pickup=my_location') +
     `&dropoff_latitude=${b.lat}&dropoff_longitude=${b.lon}&dropoff_title=${encodeURIComponent(b.name)}`;
+  // Careem on iPhone: its registered web link for the ride booking page (one step past the home screen careem://
+  // opens; checked on the owner's iPhone, Dec 2026). It takes no destination.
+  if (IOS && x.a.id === 'careem') return 'https://app.careem.com/en-sa/ride/';
   if (IOS) return s.scheme || s.ios;
   // Android: open the installed app by its package name; Chrome falls back to the Play Store page if it is missing.
   return s.pkg ? `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${s.pkg};S.browser_fallback_url=${encodeURIComponent(s.android)};end` : s.android;
