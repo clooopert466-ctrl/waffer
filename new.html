@@ -1,1 +1,96 @@
-
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>وفّر الجديد</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box;font-family:system-ui,Tahoma}
+body{margin:0;background:#f6f6fb;color:#1b0640}
+header{background:#24006b;color:#fff;padding:16px 20px;display:flex;justify-content:space-between}
+.logo{font-size:32px;font-weight:900;color:#00e5c7}
+#map{height:42vh;z-index:1}
+.panel{background:#fff;border-radius:24px 24px 0 0;margin-top:-20px;position:relative;z-index:2;padding:20px;max-width:760px;margin-inline:auto}
+input{width:100%;padding:15px;border:1px solid #ddd;border-radius:14px;margin:6px 0;font-size:16px}
+button{width:100%;padding:15px;border:0;border-radius:14px;background:#24006b;color:#fff;font-weight:800;font-size:17px}
+.card{display:flex;justify-content:space-between;align-items:center;border:1px solid #eee;border-radius:16px;padding:16px;margin:10px 0;cursor:pointer}
+.icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900}
+.price{font-size:20px;font-weight:900}
+small{color:#777}
+.best{border:2px solid #00c9a7}
+.badge{background:#00e5c7;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:800}
+</style>
+</head>
+<body>
+<header><div class="logo">وفّر</div><div>التصميم الجديد 🚕</div></header>
+<div id="map"></div>
+<main class="panel">
+<h2>وين رايح؟</h2>
+<input value="📍 موقعي الحالي" readonly>
+<input id="to" placeholder="🏁 اكتب الوجهة، مثال: الراشد مول أبها">
+<button onclick="compare()">قارن الأسعار</button>
+<div id="results"></div>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map=L.map('map').setView([18.2164,42.5053],13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+let rides=[
+{name:'Wait & Save',app:'Uber',color:'#000',base:11,wait:12},
+{name:'GO Budget',app:'Careem',color:'#00b36b',base:12,wait:8},
+{name:'UberX Saver',app:'Uber',color:'#000',base:13,wait:5},
+{name:'Bolt',app:'Bolt',color:'#34d186',base:14,wait:6},
+{name:'Jeeny',app:'Jeeny',color:'#e91e63',base:15,wait:9},
+{name:'inDrive',app:'inDrive',color:'#a8c600',base:12.5,wait:10}
+],routeLine;
+function surge(){
+ const h=new Date().getHours(),day=new Date().getDay();
+ let s=1,label='سعر طبيعي';
+ if(h>=7&&h<9){s=1.3;label='ذروة صباحية 🔥'}
+ else if(h>=14&&h<16){s=1.4;label='ذروة خروج الدوامات 🔥'}
+ else if(h>=20&&h<23){s=1.2;label='ذروة ليلية 🌙'}
+ else if(h<5){s=1.15;label='سعر ليلي 🌙'}
+ if(day==5&&h>=18){s*=1.15;label='ذروة جمعة 🔥'}
+ return{s,label};
+}
+function openApp(app){
+ const to=encodeURIComponent(document.getElementById('to').value);
+ const links={
+ Uber:`uber://?action=setPickup&pickup=my_location&dropoff[nickname]=${to}`,
+ Careem:`careem://rides?dropoff=${to}`,
+ Bolt:`bolt://rides?destination=${to}`,
+ Jeeny:`jeeny://rides?destination=${to}`,
+ inDrive:`indrive://rides?destination=${to}`};
+ location.href=links[app];
+}
+async function compare(){
+ const to=document.getElementById('to').value.trim();
+ if(!to)return alert('اكتب الوجهة أول');
+ results.innerHTML='<p>جاري حساب المسافة... ⏳</p>';
+ const pos=await new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{timeout:6000}))
+ .catch(()=>({coords:{latitude:18.2164,longitude:42.5053}}));
+ const lat1=pos.coords.latitude,lon1=pos.coords.longitude;
+ const geo=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=sa&q=${encodeURIComponent(to)}`).then(r=>r.json());
+ if(!geo.length)return alert('ما لقيت الوجهة، اكتب اسم أوضح');
+ const lat2=+geo[0].lat,lon2=+geo[0].lon;
+ const route=await fetch(`https://router.project-osrm.org/route/v1/driving/${lon1},${lat1};${lon2},${lon2}?overview=full&geometries=geojson`).then(r=>r.json());
+ const distance=route.routes[0].distance/1000,minutes=route.routes[0].duration/60;
+ if(routeLine)map.removeLayer(routeLine);
+ routeLine=L.geoJSON(route.routes[0].geometry,{style:{color:'#24006b',weight:5}}).addTo(map);
+ map.fitBounds(routeLine.getBounds());
+ L.marker([lat2,lon2]).addTo(map).bindPopup(to).openPopup();
+ const{s,label}=surge();
+ const current=rides.map(r=>({...r,price:+(((r.base+distance*.55+minutes*.18)*s)).toFixed(2)}))
+ .sort((a,b)=>a.price-b.price);
+ results.innerHTML=`<p style="text-align:center"><span class="badge">${label} ×${s.toFixed(2)}</span><br>
+ <small>المسافة ${distance.toFixed(1)} كم • ${Math.round(minutes)} دقيقة • سعر تقريبي</small></p>`+
+ current.map((r,i)=>`<div class="card ${i==0?'best':''}" onclick="openApp('${r.app}')">
+ <div style="display:flex;gap:12px;align-items:center"><div class="icon" style="background:${r.color}">${r.app[0]}</div>
+ <div><b>${r.name}</b> ${i==0?'<span class="badge">الأرخص</span>':''}<br>
+ <small>${r.app} • انتظار ${r.wait} دقائق • اضغط للطلب ↗</small></div></div>
+ <div class="price">${r.price.toFixed(2)} ﷼</div></div>`).join('');
+}
+</script>
+</body>
+</html>
